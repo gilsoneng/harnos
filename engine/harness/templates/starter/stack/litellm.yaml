@@ -1,0 +1,11 @@
+model_list:
+  - {model_name: fast, litellm_params: {model: os.environ/LITELLM_UPSTREAM_FAST_MODEL, api_base: os.environ/LITELLM_UPSTREAM_API_BASE, api_key: os.environ/LITELLM_UPSTREAM_API_KEY}}
+  - {model_name: smart, litellm_params: {model: os.environ/LITELLM_UPSTREAM_SMART_MODEL, api_base: os.environ/LITELLM_UPSTREAM_API_BASE, api_key: os.environ/LITELLM_UPSTREAM_API_KEY}}
+  - {model_name: embed, litellm_params: {model: os.environ/LITELLM_UPSTREAM_EMBED_MODEL, api_base: os.environ/LITELLM_UPSTREAM_API_BASE, api_key: os.environ/LITELLM_UPSTREAM_API_KEY}}
+router_settings: {routing_strategy: simple-shuffle, fallbacks: [{smart: [fast]}]}
+general_settings: {master_key: os.environ/LITELLM_MASTER_KEY}
+litellm_settings:
+  callbacks: [langfuse_otel]
+  cache: true
+  cache_params: {type: local}
+  drop_params: true

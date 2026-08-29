@@ -1,0 +1,7 @@
+[mcp_servers.memory-mcp]
+command = "python"
+args = ["-m", "core_lib.memory"]
+
+[mcp_servers.tools-mcp]
+command = "python"
+args = ["-m", "core_lib.server"]

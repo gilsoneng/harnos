@@ -1,0 +1,39 @@
+# Manifesto de distribuição (Fase 4). Empacota o harness como plugin do HarnOS.
+# git é a fonte da verdade; equipes instalam o marketplace e recebem tudo padronizado.
+plugin:
+  name: harnos
+  version: 0.2.0
+  description: HarnOS — harness portátil, motor IaC + módulos + templates.
+  homepage: https://github.com/gilsoneng/harnos
+
+provides:
+  cli:
+    - name: harness
+      entry: harness.cli:main         # o motor plan/apply (comando legado, mantido na transição)
+    - name: harnos
+      entry: harness.cli:main         # mesmo motor, novo nome
+  templates:
+    - starter                          # harness init --template starter
+  mcp_servers:
+    - id: tools-mcp
+      start: python -m core_lib.server
+    - id: memory-mcp
+      start: python -m core_lib.memory
+  resource_types:                      # providers do motor
+    - instruction_file
+    - mcp_server
+    - client_binding
+    - service
+    - external
+    - library
+    - guardrails
+    - sandbox
+
+  # Perfis de provedor (ver docs/PERFIS-PROVEDOR.md). Opt-in; default = managed.
+  provider_profiles:
+    - managed        # provedor pago (OpenAI/Foundry) + TEI local para rerank
+    - hybrid         # small model local (Ollama) + smart/embed no provedor
+    - local          # tudo local/offline (Ollama + TEI embeddings), custo de token zero
+
+install:
+  onboarding: "harness init && harness apply --auto-approve"

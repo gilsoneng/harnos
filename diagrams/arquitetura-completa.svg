@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="920" viewBox="0 0 1500 920" role="img" aria-labelledby="title desc">
+  <title id="title">HarnOS 0.2 — arquitetura local completa</title>
+  <desc id="desc">Clientes agênticos usam contratos portáteis. A CLI Harness reconcilia components.yaml com Docker Compose. O runtime local contém LiteLLM, pgvector, TEI BGE e Langfuse, com memória estrutural, semântica e wiki.</desc>
+  <defs>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="3" stdDeviation="5" flood-color="#0f172a" flood-opacity="0.10"/>
+    </filter>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M1,1 L9,5 L1,9" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <style>
+      .bg{fill:#f8fafc}.local{fill:#ffffff;stroke:#cbd5e1;stroke-width:2;stroke-dasharray:8 7}
+      .client{fill:#eef2ff;stroke:#818cf8}.contract{fill:#ecfeff;stroke:#22b8cf}.control{fill:#fff7ed;stroke:#fb923c}
+      .service{fill:#f5f3ff;stroke:#8b5cf6}.memory{fill:#ecfdf5;stroke:#10b981}.support{fill:#f1f5f9;stroke:#94a3b8}
+      .cloud{fill:#eff6ff;stroke:#3b82f6}.box{stroke-width:1.6;rx:14;filter:url(#shadow)}
+      .title{font:700 30px Inter,Segoe UI,Arial,sans-serif;fill:#0f172a}.subtitle{font:400 15px Inter,Segoe UI,Arial,sans-serif;fill:#475569}
+      .section{font:700 15px Inter,Segoe UI,Arial,sans-serif;fill:#334155;letter-spacing:.7px}.label{font:700 17px Inter,Segoe UI,Arial,sans-serif;fill:#0f172a}
+      .small{font:400 13px Inter,Segoe UI,Arial,sans-serif;fill:#475569}.tiny{font:400 12px Inter,Segoe UI,Arial,sans-serif;fill:#64748b}
+      .port{font:700 12px Consolas,monospace;fill:#5b21b6}.arrow{fill:none;stroke:#64748b;stroke-width:1.8;marker-end:url(#arrow)}
+      .dash{fill:none;stroke:#8b5cf6;stroke-width:1.7;stroke-dasharray:6 5;marker-end:url(#arrow)}
+    </style>
+  </defs>
+
+  <rect class="bg" width="1500" height="920"/>
+  <text class="title" x="42" y="48">HarnOS 0.2 — arquitetura local completa</text>
+  <text class="subtitle" x="42" y="74">Portabilidade entre clientes, infraestrutura declarativa, memória resiliente e observabilidade local</text>
+
+  <rect class="local" x="30" y="96" width="1170" height="785" rx="22"/>
+  <text class="section" x="52" y="124">WINDOWS + DOCKER DESKTOP · ACESSO SOMENTE EM 127.0.0.1</text>
+
+  <text class="section" x="70" y="161">CLIENTES INTERCAMBIÁVEIS</text>
+  <rect class="box client" x="70" y="178" width="245" height="66"/>
+  <text class="label" x="192" y="205" text-anchor="middle">Codex</text><text class="small" x="192" y="227" text-anchor="middle">config.toml</text>
+  <rect class="box client" x="335" y="178" width="245" height="66"/>
+  <text class="label" x="457" y="205" text-anchor="middle">Claude Code</text><text class="small" x="457" y="227" text-anchor="middle">CLAUDE.md</text>
+  <rect class="box client" x="600" y="178" width="245" height="66"/>
+  <text class="label" x="722" y="205" text-anchor="middle">Cursor</text><text class="small" x="722" y="227" text-anchor="middle">.cursor/mcp.json</text>
+  <rect class="box client" x="865" y="178" width="245" height="66"/>
+  <text class="label" x="987" y="205" text-anchor="middle">OpenCode</text><text class="small" x="987" y="227" text-anchor="middle">opencode.json</text>
+
+  <path class="arrow" d="M590 244 V268"/>
+  <text class="section" x="70" y="282">CONTRATO PORTÁTIL</text>
+  <rect class="box contract" x="70" y="297" width="320" height="68"/>
+  <text class="label" x="230" y="326" text-anchor="middle">AGENTS.md</text><text class="small" x="230" y="348" text-anchor="middle">instruções e regras compartilhadas</text>
+  <rect class="box contract" x="410" y="297" width="320" height="68"/>
+  <text class="label" x="570" y="326" text-anchor="middle">Memory MCP · FastMCP</text><text class="small" x="570" y="348" text-anchor="middle">recall · index_memory</text>
+  <rect class="box contract" x="750" y="297" width="360" height="68"/>
+  <text class="label" x="930" y="326" text-anchor="middle">CLI · Shell</text><text class="small" x="930" y="348" text-anchor="middle">fallback universal sobre a core-lib</text>
+
+  <path class="arrow" d="M570 365 V398"/>
+  <text class="section" x="70" y="408">PLANO DE CONTROLE DECLARATIVO</text>
+  <rect class="box control" x="70" y="424" width="270" height="76"/>
+  <text class="label" x="205" y="453" text-anchor="middle">components.yaml</text><text class="small" x="205" y="476" text-anchor="middle">enabled · provides · consumes</text>
+  <rect class="box control" x="405" y="424" width="360" height="76"/>
+  <text class="label" x="585" y="451" text-anchor="middle">Harness CLI</text><text class="small" x="585" y="474" text-anchor="middle">doctor · plan · apply · status · destroy</text>
+  <rect class="box control" x="830" y="424" width="280" height="76"/>
+  <text class="label" x="970" y="453" text-anchor="middle">Docker Compose</text><text class="small" x="970" y="476" text-anchor="middle">up -d · health · stop</text>
+  <path class="arrow" d="M340 462 H402"/><path class="arrow" d="M765 462 H827"/>
+
+  <path class="arrow" d="M970 500 V528"/>
+  <text class="section" x="70" y="542">SERVIÇOS DE RUNTIME</text>
+  <rect class="box service" x="70" y="558" width="245" height="90"/>
+  <text class="label" x="192" y="585" text-anchor="middle">LiteLLM</text><text class="small" x="192" y="608" text-anchor="middle">geração + embeddings</text><text class="port" x="192" y="631" text-anchor="middle">127.0.0.1:4000</text>
+  <rect class="box service" x="335" y="558" width="245" height="90"/>
+  <text class="label" x="457" y="585" text-anchor="middle">pgvector</text><text class="small" x="457" y="608" text-anchor="middle">vetores · cosine top-50</text><text class="port" x="457" y="631" text-anchor="middle">127.0.0.1:5432</text>
+  <rect class="box service" x="600" y="558" width="245" height="90"/>
+  <text class="label" x="722" y="585" text-anchor="middle">TEI · BGE reranker</text><text class="small" x="722" y="608" text-anchor="middle">BAAI/bge-reranker-v2-m3 · CPU</text><text class="port" x="722" y="631" text-anchor="middle">127.0.0.1:8080</text>
+  <rect class="box service" x="865" y="558" width="245" height="90"/>
+  <text class="label" x="987" y="585" text-anchor="middle">Langfuse v4</text><text class="small" x="987" y="608" text-anchor="middle">traces · custo · latência · tokens</text><text class="port" x="987" y="631" text-anchor="middle">127.0.0.1:3000</text>
+
+  <text class="section" x="70" y="692">FACHADA DE MEMÓRIA</text>
+  <rect class="box memory" x="70" y="708" width="250" height="105"/>
+  <text class="label" x="195" y="738" text-anchor="middle">Estrutural</text><text class="small" x="195" y="762" text-anchor="middle">AST local garantido</text><text class="tiny" x="195" y="785" text-anchor="middle">Graphify opcional</text>
+  <rect class="box memory" x="340" y="708" width="250" height="105"/>
+  <text class="label" x="465" y="738" text-anchor="middle">Semântica</text><text class="small" x="465" y="762" text-anchor="middle">embedding → pgvector → BGE</text><text class="tiny" x="465" y="785" text-anchor="middle">fallback determinístico</text>
+  <rect class="box memory" x="610" y="708" width="235" height="105"/>
+  <text class="label" x="727" y="738" text-anchor="middle">Wiki</text><text class="small" x="727" y="762" text-anchor="middle">Markdown · Obsidian vault</text><text class="tiny" x="727" y="785" text-anchor="middle">leitura humana direta</text>
+
+  <rect class="box support" x="865" y="688" width="245" height="145"/>
+  <text class="label" x="987" y="718" text-anchor="middle">Suporte do Langfuse</text>
+  <text class="small" x="892" y="748">Worker</text><text class="small" x="1010" y="748">PostgreSQL</text>
+  <text class="small" x="892" y="776">ClickHouse</text><text class="small" x="1010" y="776">Redis</text>
+  <text class="small" x="892" y="804">MinIO</text><text class="tiny" x="1010" y="804">volumes persistentes</text>
+
+  <path class="dash" d="M192 648 V690 H465 V705"/>
+  <path class="dash" d="M457 648 V705"/>
+  <path class="dash" d="M722 648 V690 H465 V705"/>
+  <path class="arrow" d="M987 648 V685"/>
+
+  <text class="section" x="1230" y="410">PROVEDOR EXTERNO</text>
+  <rect class="box cloud" x="1230" y="430" width="235" height="130"/>
+  <text class="label" x="1347" y="468" text-anchor="middle">OpenAI API</text>
+  <text class="small" x="1347" y="495" text-anchor="middle">modelos de geração</text>
+  <text class="small" x="1347" y="519" text-anchor="middle">text-embedding-3-small</text>
+  <text class="tiny" x="1347" y="544" text-anchor="middle">chave fornecida pelo usuário</text>
+  <path class="arrow" d="M192 558 V520 H1138 C1185 520 1192 490 1227 490"/>
+  <text class="tiny" x="760" y="513">API OpenAI-compatible</text>
+
+  <rect x="1230" y="610" width="235" height="134" rx="14" fill="#fff7ed" stroke="#fb923c" stroke-width="1.6" filter="url(#shadow)"/>
+  <text class="label" x="1347" y="642" text-anchor="middle">Persistência</text>
+  <text class="small" x="1254" y="672">• pgvector</text><text class="small" x="1254" y="696">• cache do modelo BGE</text><text class="small" x="1254" y="720">• dados do Langfuse</text>
+  <text class="tiny" x="1347" y="766" text-anchor="middle">destroy para; não apaga volumes</text>
+
+  <text class="tiny" x="52" y="902">Linhas contínuas: controle/chamada · linhas tracejadas: dependência de runtime · todos os segredos ficam fora do state e dos logs</text>
+</svg>

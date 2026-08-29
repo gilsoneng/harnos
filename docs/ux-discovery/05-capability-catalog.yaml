@@ -1,0 +1,310 @@
+schema_version: "1.0-draft"
+status: provisional
+audience: local_individual_developer
+principles:
+  - benefit_first_technology_on_demand
+  - safe_local_defaults
+  - preview_before_mutation
+  - verified_outcome
+  - graceful_degradation
+
+capabilities:
+  - id: second-brain
+    name: Segundo cérebro
+    outcome: "O cliente de IA encontra decisões, documentos e código relevantes do projeto."
+    problem: "O contexto fica espalhado e precisa ser repetido a cada conversa."
+    recommended_for: "Quem usa agentes de IA diariamente em um projeto local."
+    success_check: "Indexar um corpus, responder uma pergunta conhecida com fonte e testar um cliente conectado."
+    required_components: [sources, instructions, memory-mcp, mem-structural, mem-semantic, embeddings, model-gateway]
+    optional_components: [reranker, mem-wiki, observability, client-accelerators]
+    user_inputs:
+      required: [project_path, knowledge_path, provider, provider_credential, ai_client]
+      inferred: [embedding_model, vector_store, chunking, localhost_ports]
+    safe_defaults:
+      embedding: text-embedding-3-small
+      vector_store: pgvector
+      reranker: BAAI/bge-reranker-v2-m3
+      bind: 127.0.0.1
+      fallback: deterministic_local
+    provisional_resources:
+      cpu: "4 cores recomendados"
+      memory: "8–12 GB disponíveis durante a stack completa"
+      disk: "6–12 GB, variando com imagens, modelo e corpus"
+      preparation: "5–15 min sem contar downloads"
+    readiness_test: "Saúde dos requisitos + indexação de fixture + recall com fonte + handshake MCP."
+    degraded_behavior: "Busca estrutural e textual local permanece disponível."
+    stop_impact: "Consultas semânticas degradam; arquivos e vetores persistidos são preservados."
+    persistent_data: [postgres_volume, model_cache, harness_state, indexed_corpus_metadata]
+
+  - id: context-manager
+    name: Gerenciador de contexto
+    outcome: "Instruções e contexto relevante chegam ao agente sem inflar toda solicitação."
+    problem: "Prompts crescem, informações se repetem e o agente perde regras do projeto."
+    recommended_for: "Projetos com AGENTS.md, documentação e múltiplos clientes."
+    success_check: "Preview mostra contexto selecionado e um cliente recebe as instruções corretas."
+    required_components: [sources, instructions, memory-mcp, mem-structural, tools-mcp]
+    optional_components: [mem-semantic, mem-wiki, client-accelerators]
+    user_inputs:
+      required: [project_path, ai_client]
+      inferred: [code_root, instruction_file, structural_backend]
+    safe_defaults:
+      structural_backend: local_ast
+      context_budget: adaptive
+      fallback: deterministic_local
+    provisional_resources:
+      cpu: "2 cores"
+      memory: "1–2 GB"
+      disk: "menos de 1 GB além do projeto"
+      preparation: "1–3 min"
+    readiness_test: "Resolver uma consulta estrutural e gerar preview de contexto para o cliente."
+    degraded_behavior: "Leitura direta de instruções e busca textual."
+    stop_impact: "O cliente deixa de receber contexto dinâmico, mas o projeto não é alterado."
+    persistent_data: [harness_state, client_config_backup]
+
+  - id: semantic-search
+    name: Busca semântica
+    outcome: "Encontrar conteúdo por significado, mesmo sem palavras idênticas."
+    problem: "Busca literal não encontra conceitos expressos com outras palavras."
+    recommended_for: "Corpus Markdown/TXT com documentação, decisões ou notas."
+    success_check: "Consulta de fixture recupera o documento esperado entre os primeiros resultados."
+    required_components: [sources, model-gateway, embeddings, mem-semantic]
+    optional_components: [reranker, memory-mcp, observability]
+    user_inputs:
+      required: [knowledge_path, provider_credential]
+      inferred: [embedding_model, chunk_size, vector_dimensions]
+    safe_defaults:
+      embedding: text-embedding-3-small
+      dimensions: 1536
+      retrieval: cosine_top_50
+      fallback: deterministic_text_search
+    provisional_resources:
+      cpu: "2–4 cores"
+      memory: "4–8 GB com reranker CPU"
+      disk: "4–8 GB mais vetores do corpus"
+      preparation: "3–10 min sem downloads"
+    readiness_test: "Indexar corpus conhecido e validar precisão mínima da consulta de controle."
+    degraded_behavior: "Busca textual determinística com indicação de degradação."
+    stop_impact: "Consultas continuam via fallback; vetores persistem."
+    persistent_data: [postgres_volume, model_cache, indexed_corpus_metadata]
+
+  - id: structural-memory
+    name: Memória estrutural
+    outcome: "Localizar símbolos, arquivos e relações do código."
+    problem: "O agente gasta contexto lendo arquivos inteiros para entender a estrutura."
+    recommended_for: "Repositórios de código com consultas sobre implementação e dependências."
+    success_check: "Localizar um símbolo conhecido e retornar arquivo e trecho."
+    required_components: [sources, mem-structural, memory-mcp]
+    optional_components: [graphify]
+    user_inputs:
+      required: [code_root]
+      inferred: [ignore_patterns, parser_backend]
+    safe_defaults: {parser_backend: local_ast, fallback: text_search}
+    provisional_resources: {cpu: "1–2 cores", memory: "menos de 1 GB", disk: "baixo", preparation: "menos de 2 min"}
+    readiness_test: "Consulta de símbolo em fixture local."
+    degraded_behavior: "Busca textual local."
+    stop_impact: "Perde relações estruturais; nenhum dado-fonte é removido."
+    persistent_data: [local_index_metadata]
+
+  - id: knowledge-vault
+    name: Vault de conhecimento
+    outcome: "Usar uma pasta Markdown ou vault Obsidian como memória consultável."
+    problem: "Notas pessoais e decisões ficam desconectadas dos agentes."
+    recommended_for: "Quem mantém conhecimento em Markdown/Obsidian."
+    success_check: "Encontrar nota conhecida preservando caminho e links."
+    required_components: [sources, mem-wiki, memory-mcp]
+    optional_components: [mem-semantic, embeddings]
+    user_inputs:
+      required: [vault_path]
+      inferred: [ignore_patterns, link_handling]
+    safe_defaults: {format: markdown, write_access: false, fallback: text_search}
+    provisional_resources: {cpu: "1–2 cores", memory: "menos de 1 GB", disk: "baixo", preparation: "menos de 2 min"}
+    readiness_test: "Consulta de uma nota e verificação de fonte."
+    degraded_behavior: "Busca literal no vault."
+    stop_impact: "O vault original não é alterado."
+    persistent_data: [local_index_metadata]
+
+  - id: model-gateway
+    name: Gateway e roteamento de modelos
+    outcome: "Usar aliases estáveis, fallback e uma entrada única para modelos."
+    problem: "Cada cliente exige configuração própria e troca de modelo quebra integrações."
+    recommended_for: "Quem usa mais de um cliente, modelo ou política de fallback."
+    success_check: "Dry-run resolve aliases e uma chamada mínima retorna pelo deployment esperado."
+    required_components: [model-gateway]
+    optional_components: [observability, guardrails]
+    user_inputs:
+      required: [provider, provider_credential, chat_deployment, embedding_deployment]
+      inferred: [fast_alias, smart_alias, embed_alias, fallback_order]
+    safe_defaults: {bind: 127.0.0.1, aliases: [fast, smart, embed]}
+    provisional_resources: {cpu: "1 core", memory: "menos de 1 GB", disk: "menos de 1 GB", preparation: "1–3 min"}
+    readiness_test: "Healthcheck, dry-run e chamada mínima confirmada pelo usuário."
+    degraded_behavior: "Cliente pode usar rota direta quando configurado."
+    stop_impact: "Aliases e telemetria central deixam de funcionar."
+    persistent_data: [gateway_config]
+
+  - id: observability
+    name: Observabilidade
+    outcome: "Entender uso, latência, erros, tokens e custo das chamadas."
+    problem: "É difícil comparar comportamento e investigar falhas sem rastros."
+    recommended_for: "Quem quer auditar custo ou diagnosticar execução."
+    success_check: "Pipeline de ingestão válido e uma observação de teste visível."
+    required_components: [observability, model-gateway]
+    optional_components: []
+    user_inputs:
+      required: []
+      inferred: [local_secrets, retention, otel_endpoint]
+    safe_defaults: {bind: 127.0.0.1, secrets: generated_local, external_export: false}
+    provisional_resources: {cpu: "2–4 cores", memory: "4–8 GB", disk: "5 GB iniciais", preparation: "5–10 min sem downloads"}
+    readiness_test: "Saúde, autenticação e ingestão avaliadas separadamente."
+    degraded_behavior: "Chamadas continuam; métricas locais e aviso de telemetria indisponível."
+    stop_impact: "Não bloqueia modelos; perde visualização de novos traces externos."
+    persistent_data: [langfuse_postgres, clickhouse, redis, minio]
+
+  - id: evaluation-benchmarks
+    name: Avaliação e benchmarks
+    outcome: "Comparar modelos e componentes por qualidade, custo, tokens e latência."
+    problem: "Escolhas de modelo são feitas por impressão, sem execução reproduzível."
+    recommended_for: "Quem precisa escolher modelo, rota ou perfil de memória."
+    success_check: "Executar suite de exemplo e gerar ranking com incertezas indicadas."
+    required_components: [core-lib]
+    optional_components: [model-gateway, observability, memory-mcp]
+    user_inputs:
+      required: [suite, variants, budgets]
+      inferred: [repetitions, random_seed, score_weights]
+    safe_defaults: {repetitions: 3, warmup: 1, execution: sequential}
+    provisional_resources: {cpu: "depende do executor", memory: "depende do perfil", disk: "artefatos por execução", preparation: "menos de 2 min"}
+    readiness_test: "Preflight de modelos, preços, suite e orçamento."
+    degraded_behavior: "Métricas disponíveis permanecem; ausentes nunca viram zero."
+    stop_impact: "Não afeta capacidades em produção local."
+    persistent_data: [benchmark_sqlite, benchmark_artifacts]
+
+  - id: client-integrations
+    name: Integrações com clientes
+    outcome: "Conectar Codex, Claude Code, Cursor ou OpenCode com preview e teste."
+    problem: "Cada cliente usa arquivo, formato e processo de validação diferente."
+    recommended_for: "Todo usuário que concluiu uma capacidade consumível via MCP."
+    success_check: "Cliente selecionado lista e chama uma ferramenta de teste do Harness."
+    required_components: [tools-mcp, config-propagation, client-accelerators]
+    optional_components: [memory-mcp]
+    user_inputs:
+      required: [ai_client]
+      inferred: [config_path, transport, generated_snippet]
+    safe_defaults: {scope: project, backup_before_write: true}
+    provisional_resources: {cpu: "baixo", memory: "baixo", disk: "baixo", preparation: "menos de 2 min"}
+    readiness_test: "Validar arquivo, iniciar handshake e executar ferramenta sem mutação."
+    degraded_behavior: "Oferecer snippet manual e diagnóstico."
+    stop_impact: "O cliente deixa de consumir o Harness; configurações anteriores têm backup."
+    persistent_data: [client_config_backup, harness_state]
+
+  - id: secure-isolation
+    name: Segurança e isolamento
+    outcome: "Executar tarefas e integrações com limites claros e segredos protegidos."
+    problem: "Agentes podem acessar dados ou executar ações além do necessário."
+    recommended_for: "Tarefas de agente, benchmarks e projetos com dados sensíveis."
+    success_check: "Teste confirma limites de caminho, redaction e ausência de segredo em logs."
+    required_components: [sandbox, guardrails]
+    optional_components: [observability]
+    user_inputs:
+      required: [allowed_paths]
+      inferred: [deny_patterns, network_policy, redaction_rules]
+    safe_defaults: {network: restricted, secrets: env_reference_only, destructive_actions: deny}
+    provisional_resources: {cpu: "baixo", memory: "baixo", disk: "cópias temporárias por tarefa", preparation: "1–3 min"}
+    readiness_test: "Suite negativa de acesso e vazamento."
+    degraded_behavior: "Bloquear execução insegura em vez de ampliar permissões."
+    stop_impact: "Tarefas que exigem isolamento não podem iniciar."
+    persistent_data: [sanitized_audit_history]
+
+# ===========================================================================
+# Perfis de provedor — descrevem COMO uma capacidade é servida, não O QUE ela
+# entrega. Um perfil é ortogonal às capacidades: a mesma capacidade (ex.:
+# second-brain) roda em qualquer perfil. O perfil só remapeia os aliases
+# fast/smart/embed do model-gateway e a política de rede.
+#   - managed        → default fácil (D-012): provedor pago + TEI local
+#   - hybrid         → avançado (D-012): small model local, resto no padrão
+#   - local-offline  → avançado: tudo local, sem rede externa
+# Corresponde a CapabilityIntent.preferences.resourceProfile (doc 09).
+# ===========================================================================
+provider_profiles:
+  - id: managed
+    name: Provedor gerenciado
+    tier: default
+    status: provisional
+    outcome: "Melhor qualidade com o mínimo de configuração."
+    recommended_for: "Quem quer o caminho mais fácil e aceita custo por uso."
+    routing: {fast: provider, smart: provider, embed: provider, rerank: tei_local}
+    network_policy: external_provider_only
+    added_components: []
+    reuses_components: [model-gateway, embeddings, reranker]
+    user_inputs:
+      required: [provider, provider_credential, chat_deployment, embedding_deployment]
+      inferred: [fast_alias, smart_alias, embed_alias, fallback_order]
+    cost_profile: "Token pago em fast, smart e embed."
+    caveats: ["Conteúdo indexado é enviado ao provedor de embeddings configurado."]
+
+  - id: hybrid
+    name: Híbrido (small model local)
+    tier: advanced
+    status: provisional
+    outcome: "Zerar o custo do alias rápido mantendo qualidade de frontier no raciocínio pesado."
+    problem: "O tráfego barato e de alto volume (fast) não precisa de frontier nem de pagar por token."
+    recommended_for: "Quem já tem hardware local ocioso e quer cortar o custo do fast sem abrir mão do smart."
+    routing: {fast: ollama_local, smart: provider, embed: tei_local, rerank: tei_local}
+    network_policy: external_for_smart_only
+    added_components: [ollama-runtime]
+    reuses_components: [model-gateway, embeddings, reranker]
+    user_inputs:
+      required: [chat_model_local, provider, provider_credential]
+      inferred: [smart_deployment, quantization, ollama_endpoint]
+    safe_defaults:
+      fast_model: "llama3.2:3b (exemplo — troque livremente)"
+      smart: "provedor pago (ex.: gpt-5.6-sol)"
+      embed: "TEI local"
+      bind: 127.0.0.1
+      fallback: deterministic_local
+    cost_profile: "Token pago só em smart; fast e embed sem custo de API."
+    readiness_test: "fast local responde; smart resolve pelo provedor; embed indexa via TEI."
+    caveats: ["Small model local depende de RAM/CPU; sem GPU pode ficar mais lento que o provedor."]
+    decision_refs: [D-012]
+
+  - id: local-offline
+    name: Local / offline
+    tier: advanced
+    status: provisional
+    outcome: "Rodar as capacidades sem nenhuma chamada de rede externa — custo de token zero e o conteúdo do projeto nunca sai da máquina."
+    problem: "Provedor pago implica custo por uso e envio de conteúdo para fora; há ambientes que exigem operação offline por compliance."
+    recommended_for: "Quem prioriza privacidade/compliance ou custo zero de API e aceita usar recursos locais de hardware."
+    routing: {fast: ollama_local, smart: ollama_local, embed: tei_local, rerank: tei_local}
+    network_policy: offline            # nenhuma chamada a provedor externo; healthchecks só em loopback
+    added_components: [ollama-runtime]
+    reuses_components: [model-gateway, embeddings, reranker]
+    user_inputs:
+      required: [chat_model_local, embedding_model_local]
+      inferred: [quantization, context_window, gpu_layers, ollama_endpoint]
+    safe_defaults:
+      fast_model: "llama3.2:3b (exemplo — troque livremente)"
+      smart_model: "qwen2.5:7b (exemplo)"
+      embedding_model: "nomic-embed-text ou bge-m3 servido pelo TEI (exemplo)"
+      reranker: BAAI/bge-reranker-v2-m3
+      bind: 127.0.0.1
+      external_export: false
+      fallback: deterministic_local
+    provisional_resources:
+      cpu: "6–8 cores recomendados para inferência local de chat"
+      memory: "8–16 GB conforme o tamanho do modelo de chat"
+      gpu: "opcional; acelera muito. Sem GPU, o smart local fica lento"
+      disk: "5–20 GB de pesos (chat + embedding), além do corpus"
+      preparation: "download dos modelos domina o tempo; depois, minutos"
+    readiness_test: "Modo avião: chat local responde, embedding local indexa a fixture e o recall retorna a fonte esperada — tudo sem rede externa."
+    degraded_behavior: "Se um modelo local não carrega, cai para busca determinística local; em perfil offline nunca chama provedor externo."
+    stop_impact: "Não há provedor externo de reserva; a qualidade depende só do hardware local. Pesos e vetores persistidos são preservados."
+    persistent_data: [ollama_model_cache, tei_model_cache, postgres_volume, indexed_corpus_metadata, harness_state]
+    capability_compatibility:
+      full_offline: [structural-memory, knowledge-vault, context-manager, semantic-search, second-brain]
+      partial: [observability]          # métricas locais funcionam; export externo desligado
+      not_applicable: [evaluation-benchmarks]  # comparar modelos pagos exige rede; suites locais ainda rodam
+      unaffected: [client-integrations, secure-isolation]
+    cost_profile: "Zero custo de token. Custo é hardware local (RAM/CPU/GPU/disco)."
+    caveats:
+      - "Qualidade de chat local < frontier; boa para roteamento e tarefas simples, menos para síntese sofisticada."
+      - "Qualidade de embedding local (TEI) precisa ser medida vs. text-embedding-3-small (ver H-010) antes de virar default recomendado."
+      - "Primeira execução baixa pesos grandes; o preview deve informar o tamanho antes de confirmar."
+    decision_refs: [D-012]

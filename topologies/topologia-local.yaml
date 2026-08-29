@@ -1,0 +1,172 @@
+schemaVersion: 1
+id: topologia-local
+name: Topologia local
+description: Rascunho editável
+archived: false
+nodes:
+- componentId: sources
+  position:
+    x: 0.0
+    y: 0.0
+  group: entrada
+  enabled: true
+- componentId: instructions
+  position:
+    x: 240.0
+    y: 0.0
+  group: contrato-portatil
+  enabled: true
+- componentId: tools-mcp
+  position:
+    x: 480.0
+    y: 0.0
+  group: contrato-portatil
+  enabled: true
+- componentId: tools-cli
+  position:
+    x: 720.0
+    y: 0.0
+  group: contrato-portatil
+  enabled: true
+- componentId: config-propagation
+  position:
+    x: 0.0
+    y: 150.0
+  group: contrato-portatil
+  enabled: true
+- componentId: core-lib
+  position:
+    x: 240.0
+    y: 150.0
+  group: nucleo
+  enabled: true
+- componentId: model-gateway
+  position:
+    x: 480.0
+    y: 150.0
+  group: nucleo
+  enabled: true
+- componentId: memory-mcp
+  position:
+    x: 720.0
+    y: 150.0
+  group: memoria
+  enabled: true
+- componentId: mem-structural
+  position:
+    x: 0.0
+    y: 300.0
+  group: memoria
+  enabled: true
+- componentId: mem-semantic
+  position:
+    x: 240.0
+    y: 300.0
+  group: memoria
+  enabled: true
+- componentId: reranker
+  position:
+    x: 480.0
+    y: 300.0
+  group: memoria
+  enabled: true
+- componentId: embeddings
+  position:
+    x: 720.0
+    y: 300.0
+  group: memoria
+  enabled: true
+- componentId: mem-wiki
+  position:
+    x: 0.0
+    y: 450.0
+  group: memoria
+  enabled: true
+- componentId: observability
+  position:
+    x: 240.0
+    y: 450.0
+  group: transversal
+  enabled: true
+- componentId: mcp-registry
+  position:
+    x: 480.0
+    y: 450.0
+  group: transversal
+  enabled: true
+- componentId: sandbox
+  position:
+    x: 720.0
+    y: 450.0
+  group: transversal
+  enabled: false
+- componentId: guardrails
+  position:
+    x: 0.0
+    y: 600.0
+  group: transversal
+  enabled: false
+- componentId: client-accelerators
+  position:
+    x: 240.0
+    y: 600.0
+  group: opcional-por-cliente
+  enabled: true
+edges:
+- source: sources
+  target: mem-semantic
+  capability: sources
+- source: sources
+  target: mem-structural
+  capability: sources
+- source: sources
+  target: mem-wiki
+  capability: sources
+- source: tools-mcp
+  target: client-accelerators
+  capability: tools-mcp-endpoint
+- source: tools-mcp
+  target: config-propagation
+  capability: tools-mcp-endpoint
+- source: tools-mcp
+  target: mcp-registry
+  capability: tools-mcp-endpoint
+- source: core-lib
+  target: client-accelerators
+  capability: core-lib
+- source: core-lib
+  target: tools-cli
+  capability: core-lib
+- source: core-lib
+  target: tools-mcp
+  capability: core-lib
+- source: model-gateway
+  target: core-lib
+  capability: model-api
+- source: model-gateway
+  target: embeddings
+  capability: model-api
+- source: memory-mcp
+  target: core-lib
+  capability: memory-mcp
+- source: mem-structural
+  target: memory-mcp
+  capability: mem-structural
+- source: mem-semantic
+  target: memory-mcp
+  capability: mem-semantic
+- source: reranker
+  target: mem-semantic
+  capability: reranker
+- source: embeddings
+  target: mem-semantic
+  capability: embeddings
+- source: mem-wiki
+  target: memory-mcp
+  capability: mem-wiki
+routers:
+  model:
+    strategy: simple-shuffle
+    fallbacks:
+      smart:
+      - fast

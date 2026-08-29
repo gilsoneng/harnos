@@ -1,0 +1,7 @@
+pyyaml>=6.0
+# opcional, só para rodar os servidores MCP de exemplo:
+# fastmcp>=2.0
+# memória real com pgvector:
+# psycopg[binary]>=3.2
+# dev:
+# pytest>=8.0

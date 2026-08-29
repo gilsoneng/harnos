@@ -1,0 +1,174 @@
+# Spec aplicável de exemplo (mínimo, funciona com `harness apply`).
+harness:
+  name: demo-harness
+  version: 0.1.0
+  clients: [claude-code, cursor, codex, opencode]
+
+components:
+  - id: core-lib
+    layer: nucleo
+    role: Biblioteca central — a lógica de verdade
+    enabled: true
+    type: library
+    tool: lib própria (Python)
+    provides: [core-lib]
+    consumes: []
+    module:
+      import: core_lib
+    disable_impact: "Sem núcleo não há harness."
+
+  - id: instructions
+    layer: contrato-portatil
+    role: Instruções portáteis
+    enabled: true
+    type: instruction_file
+    tool: AGENTS.md
+    provides: [regras-do-projeto]
+    consumes: []
+    module:
+      path: AGENTS.md
+    disable_impact: "Sem regras compartilhadas."
+
+  - id: tools-mcp
+    layer: contrato-portatil
+    role: Ferramentas do núcleo via MCP
+    enabled: true
+    type: mcp_server
+    tool: FastMCP
+    provides: [tools-mcp-endpoint]
+    consumes: [core-lib]
+    module:
+      start: "python -m core_lib.server"
+      transport: stdio
+      healthcheck: "mcp ping tools-mcp"
+    disable_impact: "Clientes perdem as ferramentas ricas; sobra o CLI."
+
+  - id: memory-mcp
+    layer: memoria
+    role: Fachada de memória via MCP
+    enabled: true
+    type: mcp_server
+    tool: memory MCP próprio
+    provides: [memory-mcp]
+    consumes: [mem-structural, mem-semantic]
+    module:
+      start: "python -m core_lib.memory"
+      transport: stdio
+      healthcheck: "mcp ping memory-mcp"
+    disable_impact: "Agente perde memória entre sessões."
+
+  - id: mem-structural
+    layer: memoria
+    role: Conhecimento estrutural (grafo AST)
+    enabled: true
+    type: service
+    tool: Graphify
+    provides: [context-structural]
+    consumes: []
+    module:
+      start: "graphify serve ."
+      url: null
+    disable_impact: "Perguntas estruturais caem no RAG caro."
+
+  - id: model-gateway
+    layer: nucleo
+    role: Gateway de modelo
+    enabled: true
+    type: service
+    tool: LiteLLM
+    provides: [model-api]
+    consumes: []
+    module:
+      driver: compose
+      manage: false
+      file: ../../stack/docker-compose.yml
+      env_file: ../../stack/.env
+      project_name: harnos
+      service: litellm
+      url: "http://127.0.0.1:4000/health/liveliness"
+      required_env: [OPENAI_API_KEY, LITELLM_MASTER_KEY, LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY]
+    disable_impact: "Perde cache/roteamento; ferramentas chamam provedor fixo."
+
+  - id: embeddings
+    layer: memoria
+    role: Embeddings via gateway
+    enabled: true
+    type: external
+    tool: OpenAI via LiteLLM
+    provides: [embeddings]
+    consumes: [model-api]
+    module: {cred_env: OPENAI_API_KEY, required_env: [OPENAI_API_KEY]}
+    disable_impact: "Sem embeddings a busca semântica usa fallback lexical."
+
+  - id: reranker
+    layer: memoria
+    role: Reranker BGE em CPU
+    enabled: true
+    type: service
+    tool: BGE reranker v2-m3
+    provides: [reranker]
+    consumes: []
+    module:
+      driver: compose
+      manage: false
+      file: ../../stack/docker-compose.yml
+      env_file: ../../stack/.env
+      project_name: harnos
+      service: reranker
+      url: "http://127.0.0.1:8080/health"
+    disable_impact: "Busca vetorial continua sem rerank."
+
+  - id: mem-semantic
+    layer: memoria
+    role: Memória semântica em pgvector
+    enabled: true
+    type: service
+    tool: pgvector
+    provides: [context-semantic]
+    consumes: [embeddings, reranker]
+    module:
+      driver: compose
+      manage: false
+      file: ../../stack/docker-compose.yml
+      env_file: ../../stack/.env
+      project_name: harnos
+      service: memory-db
+      url: "tcp://127.0.0.1:5432"
+      required_env: [MEMORY_DB_PASSWORD]
+    disable_impact: "Busca semântica usa fallback lexical."
+
+  - id: observability
+    layer: transversal
+    role: Observabilidade + eval
+    enabled: true
+    type: service
+    tool: Langfuse
+    provides: [tracing]
+    consumes: []
+    module:
+      driver: compose
+      manage: false
+      file: ../../stack/docker-compose.yml
+      env_file: ../../stack/.env
+      project_name: harnos
+      service: langfuse-web
+      url: "http://127.0.0.1:3000/api/public/health"
+      required_env: [LANGFUSE_DB_PASSWORD, LANGFUSE_NEXTAUTH_SECRET, LANGFUSE_SALT,
+                     LANGFUSE_ENCRYPTION_KEY, LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY,
+                     LANGFUSE_INIT_USER_EMAIL, LANGFUSE_INIT_USER_PASSWORD,
+                     CLICKHOUSE_PASSWORD, REDIS_AUTH, MINIO_ROOT_USER, MINIO_ROOT_PASSWORD]
+    disable_impact: "Sem visibilidade de custo/qualidade."
+
+  # Exemplo de peça desligada — mude para true e rode `harness apply`.
+  - id: mcp-registry
+    layer: transversal
+    role: Catálogo governado de MCP
+    enabled: false
+    type: external
+    tool: Composio
+    provides: [mcp-catalog]
+    consumes: []
+    module:
+      cred_env: COMPOSIO_API_KEY
+      url: "https://backend.composio.dev"
+    disable_impact: "MCPs geridos à mão; ok com poucos."

@@ -1,0 +1,99 @@
+harness:
+  name: novo-projeto
+  version: 0.2.0
+  clients: [claude-code, cursor, codex, opencode]
+
+components:
+  - id: sources
+    type: external
+    enabled: true
+    provides: [sources]
+    module: {}
+    disable_impact: "Sem fontes para indexar."
+
+  - id: instructions
+    type: instruction_file
+    enabled: true
+    provides: [regras-do-projeto]
+    module: {path: AGENTS.md}
+    disable_impact: "Sem regras compartilhadas."
+
+  - id: model-gateway
+    type: service
+    enabled: true
+    provides: [model-api]
+    module: &litellm
+      {driver: compose, manage: true, file: stack/docker-compose.yml, env_file: stack/.env,
+       project_name: harnos, service: litellm, watch_files: [stack/litellm.yaml, stack/start-litellm.sh],
+       url: "http://127.0.0.1:4000/health/liveliness",
+       required_env: [LITELLM_MASTER_KEY, LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY],
+       provider_required_env: {openai: [OPENAI_API_KEY], foundry: [FOUNDRY_API_KEY, FOUNDRY_PROJECT_ENDPOINT, FOUNDRY_FAST_MODEL, FOUNDRY_SMART_MODEL, FOUNDRY_EMBED_MODEL]}}
+    disable_impact: "Sem gateway, cache e roteamento."
+
+  - id: embeddings
+    type: external
+    enabled: true
+    provides: [embeddings]
+    consumes: [model-api]
+    module: {cred_env: FOUNDRY_API_KEY, provider_required_env: {openai: [OPENAI_API_KEY], foundry: [FOUNDRY_API_KEY, FOUNDRY_PROJECT_ENDPOINT, FOUNDRY_EMBED_MODEL]}}
+    disable_impact: "Memória semântica usa fallback lexical."
+
+  - id: reranker
+    type: service
+    enabled: true
+    provides: [reranker]
+    module: {driver: compose, manage: true, file: stack/docker-compose.yml, env_file: stack/.env,
+             project_name: harnos, service: reranker, url: "http://127.0.0.1:8080/health"}
+    disable_impact: "Busca vetorial continua sem rerank."
+
+  - id: mem-semantic
+    type: service
+    enabled: true
+    provides: [context-semantic]
+    consumes: [sources, embeddings, reranker]
+    module: {driver: compose, manage: true, file: stack/docker-compose.yml, env_file: stack/.env,
+             project_name: harnos, service: memory-db, url: "tcp://127.0.0.1:5432",
+             required_env: [MEMORY_DB_PASSWORD]}
+    disable_impact: "Busca semântica usa fallback lexical."
+
+  - id: memory-mcp
+    type: mcp_server
+    enabled: true
+    provides: [memory-mcp]
+    consumes: [context-semantic]
+    module: {start: "python -m core_lib.memory", transport: stdio}
+    disable_impact: "Sem memória entre sessões."
+
+  - id: core-lib
+    type: library
+    enabled: true
+    provides: [core-lib]
+    consumes: [model-api, memory-mcp]
+    module: {import: core_lib}
+    disable_impact: "Sem núcleo não há harness."
+
+  - id: tools-mcp
+    type: mcp_server
+    enabled: true
+    provides: [tools-mcp-endpoint]
+    consumes: [core-lib]
+    module: {start: "python -m core_lib.server", transport: stdio}
+    disable_impact: "Clientes perdem ferramentas ricas."
+
+  - id: observability
+    type: service
+    enabled: true
+    provides: [tracing]
+    module:
+      driver: compose
+      manage: true
+      file: stack/docker-compose.yml
+      env_file: stack/.env
+      project_name: harnos
+      service: langfuse-web
+      url: "http://127.0.0.1:3000/api/public/health"
+      required_env: [LANGFUSE_DB_PASSWORD, LANGFUSE_NEXTAUTH_SECRET, LANGFUSE_SALT,
+                     LANGFUSE_ENCRYPTION_KEY, LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY,
+                     LANGFUSE_INIT_USER_EMAIL, LANGFUSE_INIT_USER_PASSWORD,
+                     CLICKHOUSE_PASSWORD, REDIS_AUTH, MINIO_ROOT_USER, MINIO_ROOT_PASSWORD]
+    disable_impact: "Sem visibilidade de custo e latência."

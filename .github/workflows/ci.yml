@@ -1,0 +1,56 @@
+name: harnos-ci
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      run_integration:
+        description: "Rodar a suite de integracao (precisa de stack Docker + segredos)"
+        type: boolean
+        default: false
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: pip install -e ".[dev,mcp,memory,ui]"
+      - name: Lint
+        run: ruff check .
+      - name: Validate catalog
+        run: python -m harness.cli --project .. validate
+      - name: Tests (offline)
+        run: python -m pytest -q -m "not integration"
+
+  integration:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_integration
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: pip install -e ".[dev,mcp,memory,ui]"
+      - name: Start stack
+        run: docker compose -f stack/docker-compose.yml up -d --wait
+        env:
+          FOUNDRY_API_KEY: ${{ secrets.FOUNDRY_API_KEY }}
+      - name: Integration tests
+        run: python -m pytest -q -m integration
+        env:
+          FOUNDRY_API_KEY: ${{ secrets.FOUNDRY_API_KEY }}

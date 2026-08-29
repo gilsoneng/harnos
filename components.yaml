@@ -1,0 +1,300 @@
+# =====================================================================
+# REGISTRO DE COMPONENTES DO HARNESS  —  o "loop" liga/desliga
+# ---------------------------------------------------------------------
+# Ligar/desligar: mude `enabled` para true/false.
+# Adicionar: copie um bloco da mesma `layer`, ajuste id/type e garanta
+#            que `provides` case com o `consumes` dos vizinhos.
+# Contrato:  `provides` = o que o componente expõe;
+#            `consumes` = o que ele precisa receber.
+# Aplicável pelo motor: cada componente tem `type` + `module`.
+# Rode: (cd engine) python -m harness.cli --project .. validate
+# =====================================================================
+
+harness:
+  name: harnos-portable-harness
+  version: 0.2.0
+  goals: [interoperabilidade, reducao-de-token, reuso, escala]
+  clients: [claude-code, codex, cursor, opencode]
+
+components:
+
+  # ---------------- Fonte ----------------
+  - id: sources
+    layer: entrada
+    role: Árvore de fontes (código, docs, notas)
+    enabled: true
+    type: external
+    tool: repositório
+    provides: [sources]
+    consumes: []
+    module: {}
+    disable_impact: "Sem fontes não há o que indexar."
+
+  # ---------------- Camada: contrato portátil ----------------
+  - id: instructions
+    layer: contrato-portatil
+    role: Instruções / regras — fonte única
+    enabled: true
+    essential: true
+    type: instruction_file
+    tool: AGENTS.md
+    alternatives: [CLAUDE.md (adaptador), .cursor rules (.mdc)]
+    provides: [regras-do-projeto]
+    consumes: []
+    module: {path: AGENTS.md}
+    disable_impact: "Sem regras compartilhadas; cada cliente improvisa. Não desligar."
+
+  - id: tools-mcp
+    layer: contrato-portatil
+    role: Ferramentas expostas como servidor MCP
+    enabled: true
+    essential: true
+    type: mcp_server
+    tool: FastMCP (Python)
+    alternatives: [SDK oficial MCP (TS/Go/…)]
+    provides: [tools-mcp-endpoint]
+    consumes: [core-lib]
+    module: {start: "python -m core_lib.server", transport: stdio}
+    disable_impact: "Clientes perdem as ferramentas ricas; sobra só o fallback CLI."
+
+  - id: tools-cli
+    layer: contrato-portatil
+    role: Fallback universal via shell
+    enabled: true
+    essential: true
+    type: library
+    tool: CLI (Typer/Click) sobre a lib central
+    alternatives: [Node CLI]
+    provides: [tools-cli]
+    consumes: [core-lib]
+    module: {import: core_lib.cli}
+    disable_impact: "Perde portabilidade máxima; clientes sem bom MCP ficam sem acesso."
+
+  - id: config-propagation
+    layer: contrato-portatil
+    role: Propagar config MCP para todos os clientes
+    enabled: true
+    essential: false
+    type: external
+    tool: add-mcp (npx)
+    alternatives: [edição manual dos 4 arquivos de config]
+    provides: [client-mcp-config]
+    consumes: [tools-mcp-endpoint]
+    module: {}
+    disable_impact: "Config MCP passa a ser manual por cliente (mais trabalho, sem quebra)."
+
+  # ---------------- Camada: núcleo + modelo ----------------
+  - id: core-lib
+    layer: nucleo
+    role: Biblioteca central — lógica de verdade, uma vez
+    enabled: true
+    essential: true
+    type: library
+    tool: lib própria (Python)
+    alternatives: [lib própria (TS)]
+    provides: [core-lib]
+    consumes: [model-api, memory-mcp]
+    module: {import: core_lib}
+    disable_impact: "Sem núcleo não há harness. Não desligar."
+
+  - id: model-gateway
+    layer: nucleo
+    role: Gateway de modelo — 1 API, cache, roteamento
+    enabled: true
+    essential: false
+    type: service
+    tool: LiteLLM (self-host)
+    alternatives: [OpenRouter, Portkey, Cloudflare AI Gateway]
+    provides: [model-api]
+    consumes: []
+    module:
+      driver: compose
+      manage: true
+      file: engine/stack/docker-compose.yml
+      env_file: engine/stack/.env
+      project_name: harnos
+      service: litellm
+      watch_files: [engine/stack/litellm.yaml, engine/stack/start-litellm.sh]
+      url: "http://127.0.0.1:4000/health/liveliness"
+      required_env: [LITELLM_MASTER_KEY, LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY]
+      provider_required_env:
+        openai: [OPENAI_API_KEY]
+        foundry: [FOUNDRY_API_KEY, FOUNDRY_PROJECT_ENDPOINT, FOUNDRY_FAST_MODEL,
+                  FOUNDRY_SMART_MODEL, FOUNDRY_EMBED_MODEL]
+    disable_impact: "Perde cache, roteamento barato→caro e failover; ferramentas chamam provedor fixo."
+
+  # ---------------- Camada: memória (via Memory MCP) ----------------
+  - id: memory-mcp
+    layer: memoria
+    role: Fachada de memória exposta como MCP
+    enabled: true
+    essential: true
+    type: mcp_server
+    tool: memory MCP (fachada própria)
+    alternatives: [Mem0 (managed)]
+    provides: [memory-mcp]
+    consumes: [mem-structural, mem-semantic, mem-wiki]
+    module: {start: "python -m core_lib.memory", transport: stdio}
+    disable_impact: "Agente perde memória entre turnos/sessões; volta a começar do zero."
+
+  - id: mem-structural
+    layer: memoria
+    role: Conhecimento estrutural (grafo AST) — caminho barato
+    enabled: true
+    essential: false
+    type: service
+    tool: Graphify
+    alternatives: [Cognee, grafo próprio via Neo4j]
+    provides: [context-structural]
+    consumes: [sources]
+    module: {start: "graphify serve ."}
+    disable_impact: "Perguntas estruturais caem no RAG caro; consumo de token sobe muito."
+
+  - id: mem-semantic
+    layer: memoria
+    role: Recordação semântica (busca fuzzy)
+    enabled: true
+    essential: false
+    type: service
+    tool: Vector DB (pgvector)
+    alternatives: [Qdrant, LanceDB, Chroma, Weaviate]
+    provides: [context-semantic]
+    consumes: [sources, embeddings, reranker]
+    module:
+      driver: compose
+      manage: true
+      file: engine/stack/docker-compose.yml
+      env_file: engine/stack/.env
+      project_name: harnos
+      service: memory-db
+      url: "tcp://127.0.0.1:5432"
+      required_env: [MEMORY_DB_PASSWORD]
+    disable_impact: "Sem busca fuzzy por semelhança; sobra estrutural (Graphify) e wiki."
+
+  - id: reranker
+    layer: memoria
+    role: Segundo passo — reordena top-50 → top-k
+    enabled: true
+    essential: false
+    type: service
+    tool: BGE reranker v2-m3 (self-host)
+    alternatives: [Cohere Rerank 4, Voyage rerank-2.5, Jina]
+    provides: [reranker]
+    consumes: []
+    module:
+      driver: compose
+      manage: true
+      file: engine/stack/docker-compose.yml
+      env_file: engine/stack/.env
+      project_name: harnos
+      service: reranker
+      url: "http://127.0.0.1:8080/health"
+    disable_impact: "Recuperação semântica fica mais ruidosa e injeta mais tokens irrelevantes."
+
+  - id: embeddings
+    layer: memoria
+    role: Vetoriza o conteúdo para o Vector DB
+    enabled: true
+    essential: false
+    type: external
+    tool: modelo de embeddings (via gateway)
+    alternatives: [embeddings self-host (BGE/E5)]
+    provides: [embeddings]
+    consumes: [model-api]
+    module:
+      cred_env: FOUNDRY_API_KEY
+      provider_required_env:
+        openai: [OPENAI_API_KEY]
+        foundry: [FOUNDRY_API_KEY, FOUNDRY_PROJECT_ENDPOINT, FOUNDRY_EMBED_MODEL]
+    disable_impact: "Sem embeddings o caminho semântico não funciona."
+
+  - id: mem-wiki
+    layer: memoria
+    role: Memória humana durável (notas, decisões)
+    enabled: true
+    essential: false
+    type: service
+    tool: Obsidian + Hermes (Open Second Brain)
+    alternatives: [Notion, markdown puro no repo]
+    provides: [context-wiki]
+    consumes: [sources]
+    module: {start: "obsidian-mcp ."}
+    disable_impact: "Perde memória legível de decisões/contexto; ainda há estrutural e semântico."
+
+  # ---------------- Camada: transversal (confiabilidade & governança) ----------------
+  - id: observability
+    layer: transversal
+    role: Observabilidade + avaliação
+    enabled: true
+    essential: false
+    type: service
+    tool: Langfuse (self-host)
+    alternatives: [LangSmith, Braintrust, Helicone]
+    provides: [tracing, eval]
+    consumes: []
+    module:
+      driver: compose
+      manage: true
+      file: engine/stack/docker-compose.yml
+      env_file: engine/stack/.env
+      project_name: harnos
+      service: langfuse-web
+      url: "http://127.0.0.1:3000/api/public/health"
+      required_env: [LANGFUSE_DB_PASSWORD, LANGFUSE_NEXTAUTH_SECRET, LANGFUSE_SALT,
+                     LANGFUSE_ENCRYPTION_KEY, LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY,
+                     LANGFUSE_INIT_USER_EMAIL, LANGFUSE_INIT_USER_PASSWORD,
+                     CLICKHOUSE_PASSWORD, REDIS_AUTH, MINIO_ROOT_USER, MINIO_ROOT_PASSWORD]
+    disable_impact: "Sem visibilidade de custo/latência/qualidade; regressões passam despercebidas."
+
+  - id: mcp-registry
+    layer: transversal
+    role: Catálogo governado de servidores MCP
+    enabled: false   # ligar quando houver muitos MCPs na empresa
+    essential: false
+    type: external
+    tool: Composio
+    alternatives: [Smithery, MintMCP, gateway próprio]
+    provides: [mcp-catalog]
+    consumes: [tools-mcp-endpoint]
+    module: {cred_env: COMPOSIO_API_KEY, url: "https://backend.composio.dev"}
+    disable_impact: "Cada dev gerencia seus MCPs à mão; ok com poucos servidores, ruim em escala."
+
+  - id: sandbox
+    layer: transversal
+    role: Isolamento de execução
+    enabled: false   # ligar quando ferramentas executarem código não confiável
+    essential: false
+    type: sandbox
+    tool: E2B
+    alternatives: [Modal, Daytona, Docker]
+    provides: [sandbox]
+    consumes: []
+    module: {runtime: e2b}
+    disable_impact: "Ferramentas rodam sem isolamento; risco se executarem código arbitrário."
+
+  - id: guardrails
+    layer: transversal
+    role: Validação de entrada/saída e políticas
+    enabled: false
+    essential: false
+    type: guardrails
+    tool: Guardrails AI
+    alternatives: [NeMo Guardrails, Pydantic (saída estruturada), guardrails do gateway]
+    provides: [guardrails]
+    consumes: []
+    module: {policy: guardrails.yaml}
+    disable_impact: "Sem barreira contra saída malformada ou conteúdo perigoso."
+
+  # ---------------- Camada opcional por cliente (NÃO essencial, removível) ----------------
+  - id: client-accelerators
+    layer: opcional-por-cliente
+    role: Aceleradores nativos (açúcar sintático)
+    enabled: true
+    essential: false
+    type: external
+    tool: Skills (Claude), subagentes, regras .mdc (Cursor)
+    alternatives: []
+    provides: [ux-acelerada]
+    consumes: [tools-mcp-endpoint, core-lib]
+    module: {}
+    disable_impact: "Nenhum — o tronco (AGENTS.md + MCP + CLI) continua igual. Só perde ergonomia num cliente."

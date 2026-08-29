@@ -1,0 +1,14 @@
+**/.env
+foundry-secrets.txt
+**/.harness/
+**/__pycache__/
+**/.pytest_cache/
+**/.pytest-workspaces/
+**/.pytest-tmp/
+*.pyc
+*.egg-info/
+**/node_modules/
+*.tsbuildinfo
+_to_delete/
+engine/.ui-home/
+engine/.ui-browser-test2/

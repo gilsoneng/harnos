@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HarnOS — Protótipo de descoberta (telas A–F)</title>
+<style>
+  :root{
+    --bg:#0f1117; --panel:#171a23; --panel-2:#1e222e; --line:#2a2f3d;
+    --txt:#e7e9ee; --muted:#9aa3b2; --faint:#6b7382;
+    --accent:#5b8cff; --accent-2:#3a6df0; --accent-soft:rgba(91,140,255,.12);
+    --ok:#3fb950; --ok-soft:rgba(63,185,80,.12);
+    --warn:#d29922; --warn-soft:rgba(210,153,34,.12);
+    --stop:#f85149; --stop-soft:rgba(248,81,73,.12);
+    --radius:14px; --radius-sm:9px;
+    --shadow:0 8px 30px rgba(0,0,0,.35);
+    --font:'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+  }
+  @media (prefers-color-scheme: light){
+    :root{
+      --bg:#f4f6fb; --panel:#ffffff; --panel-2:#f7f9fc; --line:#e3e8f0;
+      --txt:#1a1f2b; --muted:#5a6474; --faint:#8b93a3;
+      --accent-soft:rgba(58,109,240,.08); --shadow:0 8px 30px rgba(20,30,60,.10);
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--txt); font-family:var(--font);
+    line-height:1.5; -webkit-font-smoothing:antialiased;
+    min-height:100vh; display:flex; flex-direction:column;
+  }
+  /* Top bar */
+  .appbar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 22px; border-bottom:1px solid var(--line);
+    background:var(--panel); position:sticky; top:0; z-index:30;
+  }
+  .brand{display:flex; align-items:center; gap:10px; font-weight:600; letter-spacing:.2px}
+  .brand .logo{
+    width:26px;height:26px;border-radius:7px;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    display:grid;place-items:center;color:#fff;font-weight:800;font-size:14px;
+  }
+  .appbar .right{display:flex; gap:8px; align-items:center}
+  .linkbtn{
+    background:none;border:none;color:var(--muted);cursor:pointer;font:inherit;
+    padding:7px 12px;border-radius:8px;font-size:13.5px;
+  }
+  .linkbtn:hover{background:var(--panel-2); color:var(--txt)}
+  /* proto banner */
+  .proto-banner{
+    background:var(--warn-soft); color:var(--warn);
+    border-bottom:1px solid var(--line);
+    font-size:12.5px; padding:7px 22px; text-align:center; letter-spacing:.2px;
+  }
+  /* layout */
+  .wrap{flex:1; display:flex; flex-direction:column; align-items:center; padding:26px 18px 60px}
+  .stage{width:100%; max-width:760px}
+  /* stepper */
+  .stepper{display:flex; gap:6px; margin:0 auto 22px; max-width:760px; flex-wrap:wrap}
+  .step{
+    flex:1; min-width:90px; font-size:11.5px; color:var(--faint);
+    padding:8px 6px 0; border-top:2px solid var(--line); text-align:center;
+    transition:.2s;
+  }
+  .step.active{color:var(--accent); border-top-color:var(--accent)}
+  .step.done{color:var(--ok); border-top-color:var(--ok)}
+  /* cards / panels */
+  .panel{
+    background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+    box-shadow:var(--shadow); overflow:hidden;
+  }
+  .panel .body{padding:26px}
+  h1.title{font-size:22px; margin:0 0 6px; font-weight:650}
+  p.sub{color:var(--muted); margin:0 0 22px; font-size:14.5px}
+  .cap-card{
+    border:1px solid var(--line); border-radius:var(--radius-sm); padding:18px;
+    margin-bottom:14px; background:var(--panel-2); cursor:pointer; transition:.15s;
+    position:relative;
+  }
+  .cap-card:hover{border-color:var(--accent); transform:translateY(-1px)}
+  .cap-card .cap-name{font-size:16.5px; font-weight:600; display:flex; align-items:center; gap:9px}
+  .cap-card .cap-tech{color:var(--faint); font-size:12.5px; font-weight:500}
+  .cap-card .cap-desc{color:var(--muted); font-size:14px; margin:6px 0 12px}
+  .cap-card .cap-meta{display:flex; gap:14px; flex-wrap:wrap; color:var(--muted); font-size:12.5px}
+  .cap-meta .chip{background:var(--bg); border:1px solid var(--line); padding:3px 9px; border-radius:20px}
+  .badge{
+    font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.5px;
+    background:var(--accent-soft); color:var(--accent); padding:3px 9px; border-radius:20px;
+  }
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:14px}
+  @media (max-width:560px){ .grid2{grid-template-columns:1fr} }
+  /* buttons */
+  .btn{
+    font:inherit; font-size:14px; font-weight:600; cursor:pointer; border-radius:9px;
+    padding:11px 18px; border:1px solid var(--line); background:var(--panel-2); color:var(--txt);
+    transition:.15s;
+  }
+  .btn:hover{border-color:var(--accent)}
+  .btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent-2)); border:none; color:#fff}
+  .btn.primary:hover{filter:brightness(1.07)}
+  .btn.ghost{background:none}
+  .btn.small{padding:8px 13px; font-size:13px}
+  .btn-row{display:flex; gap:12px; margin-top:22px; flex-wrap:wrap; align-items:center}
+  .btn-row .spacer{flex:1}
+  /* form */
+  .field{margin-bottom:16px}
+  .field label{display:block; font-size:13.5px; font-weight:600; margin-bottom:6px}
+  .field .hint{color:var(--faint); font-size:12.5px; font-weight:400}
+  .control{
+    display:flex; align-items:center; gap:10px; background:var(--panel-2);
+    border:1px solid var(--line); border-radius:9px; padding:10px 12px; font-size:14px;
+  }
+  .control input, .control select{
+    flex:1; background:none; border:none; color:var(--txt); font:inherit; outline:none;
+  }
+  .control select{cursor:pointer}
+  .status-ok{color:var(--ok); font-size:12.5px; font-weight:600; white-space:nowrap}
+  .status-muted{color:var(--faint); font-size:12.5px; white-space:nowrap}
+  .disclosure{border:1px solid var(--line); border-radius:9px; margin-top:6px; overflow:hidden}
+  .disclosure summary{
+    cursor:pointer; padding:12px 14px; font-size:13.5px; font-weight:600; color:var(--muted);
+    list-style:none; display:flex; align-items:center; gap:8px; background:var(--panel-2);
+  }
+  .disclosure summary::-webkit-details-marker{display:none}
+  .disclosure summary::before{content:"▸"; color:var(--faint); transition:.15s}
+  .disclosure[open] summary::before{transform:rotate(90deg)}
+  .disclosure .dbody{padding:14px; font-size:13px; color:var(--muted); border-top:1px solid var(--line)}
+  .kv{display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px dashed var(--line)}
+  .kv:last-child{border-bottom:none}
+  .kv .k{color:var(--faint)} .kv .v{color:var(--txt); font-weight:500}
+  .adv-toggle{display:flex; align-items:center; gap:9px; font-size:13.5px; color:var(--txt); cursor:pointer}
+  .adv-toggle input{width:16px;height:16px;cursor:pointer}
+  .dbody code{background:var(--bg); border:1px solid var(--line); padding:1px 6px; border-radius:5px; font-size:12px}
+  .disclosure.adv summary{color:var(--accent)}
+  .segmented{display:flex; gap:8px; flex-wrap:wrap}
+  .seg-btn{flex:1; min-width:120px; font:inherit; font-size:13.5px; font-weight:600; cursor:pointer; padding:11px 12px; border-radius:9px; border:1px solid var(--line); background:var(--panel-2); color:var(--muted); display:flex; align-items:center; justify-content:center; gap:7px; transition:.15s}
+  .seg-btn:hover{border-color:var(--accent)}
+  .seg-btn.active{border-color:var(--accent); background:var(--accent-soft); color:var(--accent)}
+  .seg-tag{font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.4px; padding:2px 6px; border-radius:10px; background:var(--panel); color:var(--faint)}
+  .seg-tag.adv{color:var(--warn)}
+  .offline-chip{display:inline-flex; align-items:center; gap:6px; font-size:11px; font-weight:700; color:var(--ok); background:var(--ok-soft); padding:3px 9px; border-radius:20px; margin-left:8px}
+  /* preview groups */
+  .pv-group{border:1px solid var(--line); border-radius:9px; margin-bottom:10px; overflow:hidden}
+  .pv-head{display:flex; align-items:center; gap:9px; padding:11px 14px; font-weight:600; font-size:13.5px; background:var(--panel-2)}
+  .pv-head .dot{width:8px;height:8px;border-radius:50%}
+  .pv-list{padding:6px 14px 12px 36px; margin:0}
+  .pv-list li{color:var(--muted); font-size:13.5px; padding:3px 0}
+  .cost .pv-head{color:var(--warn)} .cost .dot{background:var(--warn)}
+  .add .dot{background:var(--accent)} .chg .dot{background:var(--warn)}
+  .start .dot{background:var(--ok)} .down .dot{background:var(--accent)}
+  .keep .dot{background:var(--faint)}
+  /* progress steps (prep) */
+  .prep-step{display:flex; align-items:center; gap:11px; padding:9px 0; font-size:14.5px}
+  .prep-step .ic{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}
+  .prep-step.done .ic{background:var(--ok-soft);color:var(--ok)}
+  .prep-step.done{color:var(--txt)}
+  .prep-step.active .ic{background:var(--accent-soft);color:var(--accent); animation:pulse 1.3s infinite}
+  .prep-step.active{color:var(--txt); font-weight:600}
+  .prep-step.todo .ic{border:1.5px solid var(--line); color:transparent}
+  .prep-step.todo{color:var(--faint)}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
+  .callout{
+    border-radius:9px; padding:15px 16px; margin-top:18px; font-size:14px;
+    border:1px solid var(--line);
+  }
+  .callout.stop{background:var(--stop-soft); border-color:rgba(248,81,73,.35)}
+  .callout .co-title{font-weight:700; color:var(--stop); display:flex; align-items:center; gap:8px; margin-bottom:4px}
+  .callout .co-line{color:var(--muted); font-size:13.5px; margin:3px 0}
+  .callout .co-line b{color:var(--txt); font-weight:600}
+  /* ready */
+  .ready-check{display:flex; align-items:center; gap:11px; padding:11px 0; font-size:15px; border-bottom:1px solid var(--line)}
+  .ready-check:last-of-type{border-bottom:none}
+  .ready-check .ic{color:var(--ok); font-weight:800; font-size:17px}
+  .example{
+    background:var(--panel-2); border:1px dashed var(--line); border-left:3px solid var(--accent);
+    border-radius:8px; padding:14px 16px; margin:18px 0; font-size:14.5px;
+  }
+  .example .lbl{color:var(--faint); font-size:12px; text-transform:uppercase; letter-spacing:.5px; margin-bottom:5px}
+  .example .q{font-style:italic}
+  /* catalog F */
+  .cat-card{border:1px solid var(--line); border-radius:9px; padding:15px; background:var(--panel-2)}
+  .cat-card .ct-name{font-weight:600; font-size:15px; margin-bottom:3px}
+  .cat-card .ct-tech{color:var(--faint); font-size:12px; margin-bottom:9px}
+  .pill{display:inline-block; font-size:11px; font-weight:700; padding:3px 9px; border-radius:20px; margin-bottom:9px}
+  .pill.inc{background:var(--ok-soft); color:var(--ok)}
+  .pill.avail{background:var(--accent-soft); color:var(--accent)}
+  .pill.prep{background:var(--warn-soft); color:var(--warn)}
+  .pill.incomp{background:var(--stop-soft); color:var(--stop)}
+  .tech-chain{font-size:13px; color:var(--muted); line-height:1.9}
+  .tech-chain code{background:var(--bg); border:1px solid var(--line); padding:1px 7px; border-radius:6px; font-size:12px}
+  .foot-note{color:var(--faint); font-size:12px; text-align:center; margin-top:26px}
+  .screen{display:none; animation:fade .25s ease}
+  .screen.on{display:block}
+  @keyframes fade{from{opacity:0; transform:translateY(6px)}to{opacity:1; transform:none}}
+  /* screen nav dots */
+  .screennav{display:flex; gap:7px; justify-content:center; margin-top:26px; flex-wrap:wrap}
+  .screennav button{
+    font:inherit; font-size:12px; color:var(--muted); background:var(--panel);
+    border:1px solid var(--line); border-radius:20px; padding:6px 12px; cursor:pointer;
+  }
+  .screennav button.cur{background:var(--accent-soft); color:var(--accent); border-color:var(--accent)}
+  .screennav button:hover{border-color:var(--accent)}
+</style>
+</head>
+<body>
+  <div class="appbar">
+    <div class="brand"><span class="logo">H</span> HarnOS</div>
+    <div class="right">
+      <button class="linkbtn" onclick="alert('Ajuda contextual — explica em linguagem simples o conceito da tela atual, com «ver tecnologia» opcional.')">Ajuda</button>
+      <button class="linkbtn" onclick="alert('Modo avançado — expande os mesmos objetos: capacidade → módulos → serviços → arquivos. Não é outro produto.')">Modo avançado</button>
+    </div>
+  </div>
+  <div class="proto-banner">
+    Protótipo de descoberta · não executa Docker, não grava arquivos e não valida credenciais reais
+  </div>
+
+  <div class="wrap">
+    <div class="stage">
+
+      <!-- Stepper (visible on A–E flow) -->
+      <div class="stepper" id="stepper">
+        <div class="step" data-step="0">Objetivo</div>
+        <div class="step" data-step="1">Projeto</div>
+        <div class="step" data-step="2">Essenciais</div>
+        <div class="step" data-step="3">Revisar</div>
+        <div class="step" data-step="4">Preparar</div>
+        <div class="step" data-step="5">Usar</div>
+      </div>
+
+      <!-- ============ SCREEN A — first access ============ -->
+      <section class="screen on" id="screen-A">
+        <div class="panel"><div class="body">
+          <h1 class="title">O que você quer adicionar ao seu projeto?</h1>
+          <p class="sub">Escolha um resultado. Você poderá mudar os detalhes depois.</p>
+
+          <div class="cap-card" onclick="go('B')">
+            <div class="cap-name">Segundo cérebro <span class="badge">Recomendado</span></div>
+            <div class="cap-tech">memória estrutural, semântica e wiki</div>
+            <div class="cap-desc">Seu agente encontra decisões, documentos e código relevantes do projeto.</div>
+            <div class="cap-meta">
+              <span class="chip">8–12 GB RAM</span>
+              <span class="chip">Docker</span>
+              <span class="chip">5–15 min</span>
+            </div>
+          </div>
+
+          <div class="grid2">
+            <div class="cap-card" onclick="go('B')">
+              <div class="cap-name">Gerenciador de contexto</div>
+              <div class="cap-tech">router de memória / MCP</div>
+              <div class="cap-desc">Instruções e código relevante chegam ao agente sem inflar o prompt.</div>
+              <div class="cap-meta"><span class="chip">1–2 GB</span><span class="chip">Sem Docker</span><span class="chip">1–3 min</span></div>
+            </div>
+            <div class="cap-card" onclick="go('B')">
+              <div class="cap-name">Busca por significado</div>
+              <div class="cap-tech">embeddings + cosine + rerank</div>
+              <div class="cap-desc">Encontre documentos por significado, mesmo sem palavras idênticas.</div>
+              <div class="cap-meta"><span class="chip">4–8 GB</span><span class="chip">Docker</span><span class="chip">3–10 min</span></div>
+            </div>
+          </div>
+        </div></div>
+        <p class="foot-note">Tela A · primeiro acesso — começa por resultado, não por serviço</p>
+      </section>
+
+      <!-- ============ SCREEN B — essential config ============ -->
+      <section class="screen" id="screen-B">
+        <div class="panel"><div class="body">
+          <h1 class="title">Configuração essencial <span class="offline-chip" id="offline-chip" style="display:none">● offline</span></h1>
+          <p class="sub">Segundo cérebro · pedimos só o que não conseguimos inferir. O resto tem padrão seguro.</p>
+
+          <div class="field">
+            <label>Como rodar <span class="hint">— de onde vêm os modelos</span></label>
+            <div class="segmented" id="profile-seg">
+              <button class="seg-btn active" data-profile="managed" onclick="setProfile('managed')">Gerenciado <span class="seg-tag">recomendado</span></button>
+              <button class="seg-btn" data-profile="hybrid" onclick="setProfile('hybrid')">Híbrido <span class="seg-tag adv">avançado</span></button>
+              <button class="seg-btn" data-profile="local" onclick="setProfile('local')">Local · offline <span class="seg-tag adv">avançado</span></button>
+            </div>
+            <div class="hint" id="profile-note" style="margin-top:8px"></div>
+          </div>
+
+          <div class="field">
+            <label>Projeto <span class="hint">— onde a capacidade será usada</span></label>
+            <div class="control">
+              <span>📁</span><input value="C:\projetos\meu-app" readonly>
+              <span class="status-ok">✓ detectado</span>
+            </div>
+          </div>
+
+          <div id="provider-block">
+            <div class="field">
+              <label>Provedor de modelos <span class="hint" id="provider-hint">— gera custo por uso</span></label>
+              <div class="control">
+                <select>
+                  <option>Microsoft Foundry</option>
+                  <option>OpenAI</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label>Credencial do provedor</label>
+              <div class="control">
+                <span>🔑</span><input type="password" value="••••••••••••••••" readonly>
+                <button class="btn small" onclick="validarCred(this)">Validar</button>
+              </div>
+              <div class="hint" id="cred-hint" style="margin-top:6px">O valor nunca é exibido, gravado em log ou guardado no estado — só a referência de variável.</div>
+            </div>
+          </div>
+
+          <div class="field" id="fastlocal-block" style="display:none">
+            <label>Small model local (<code style="background:var(--bg);border:1px solid var(--line);padding:1px 6px;border-radius:5px;font-size:12px">fast</code>) <span class="hint">— Ollama, escolha livre</span></label>
+            <div class="control">
+              <select>
+                <option>llama3.2:3b</option>
+                <option>qwen2.5:7b</option>
+                <option>phi4-mini</option>
+                <option>gemma3:4b</option>
+                <option>outro… (qualquer modelo do Ollama)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field" id="embedlocal-block" style="display:none">
+            <label>Modelo de embedding local <span class="hint">— servido pelo TEI</span></label>
+            <div class="control">
+              <select>
+                <option>nomic-embed-text</option>
+                <option>bge-m3</option>
+                <option>mxbai-embed-large</option>
+                <option>outro…</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Pasta de conhecimento <span class="hint">— seu conteúdo será indexado</span></label>
+            <div class="control">
+              <span>📚</span><input value=".\docs" readonly>
+              <span class="status-ok">✓ 42 arquivos</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Cliente de IA <span class="hint">— a configuração dele será alterada (com backup)</span></label>
+            <div class="control">
+              <select><option>Codex</option><option>Claude Code</option><option>Cursor</option><option>OpenCode</option></select>
+              <span class="status-ok">✓ detectado</span>
+            </div>
+          </div>
+
+          <details class="disclosure">
+            <summary>Como vamos montar isso</summary>
+            <div class="dbody" id="build-detail">
+              <div class="kv"><span class="k">Alias fast</span><span class="v" id="d-fast">provedor (gpt-5.6-luna)</span></div>
+              <div class="kv"><span class="k">Alias smart</span><span class="v" id="d-smart">provedor (gpt-5.6-sol)</span></div>
+              <div class="kv"><span class="k">Alias embed</span><span class="v" id="d-embed">provedor (text-embedding-3-small)</span></div>
+              <div class="kv"><span class="k">Banco vetorial</span><span class="v">pgvector</span></div>
+              <div class="kv"><span class="k">Reordenação</span><span class="v">BGE reranker · TEI local</span></div>
+              <div class="kv"><span class="k">Rede</span><span class="v" id="d-net">provedor externo + loopback</span></div>
+              <div style="margin-top:8px;color:var(--faint)">Nenhum destes é pergunta obrigatória no modo simples.</div>
+            </div>
+          </details>
+
+          <div class="btn-row">
+            <button class="btn ghost" onclick="go('A')">Voltar</button>
+            <div class="spacer"></div>
+            <button class="btn primary" onclick="go('C')">Revisar plano →</button>
+          </div>
+        </div></div>
+        <p class="foot-note">Tela B · essenciais — no máximo 5 decisões antes de preparar</p>
+      </section>
+
+      <!-- ============ SCREEN C — preview ============ -->
+      <section class="screen" id="screen-C">
+        <div class="panel"><div class="body">
+          <h1 class="title">O que vai acontecer</h1>
+          <p class="sub">Revise antes de qualquer alteração. Agrupado por impacto.</p>
+
+          <div class="pv-group add">
+            <div class="pv-head"><span class="dot"></span> Será adicionado</div>
+            <ul class="pv-list"><li>Capacidade <b>Segundo cérebro</b> e 7 módulos necessários</li></ul>
+          </div>
+          <div class="pv-group chg">
+            <div class="pv-head"><span class="dot"></span> Será alterado <span style="font-weight:400;color:var(--faint)">· com backup</span></div>
+            <ul class="pv-list"><li>.env (segredos gerados localmente — só nomes, nunca valores)</li><li>Configuração do Codex (.mcp.json)</li></ul>
+          </div>
+          <div class="pv-group start">
+            <div class="pv-head"><span class="dot"></span> Será iniciado</div>
+            <ul class="pv-list"><li>LiteLLM · pgvector · BGE reranker · MCP de memória</li></ul>
+          </div>
+          <div class="pv-group down">
+            <div class="pv-head"><span class="dot"></span> Será baixado <span style="font-weight:400;color:var(--faint)">· aproximado</span></div>
+            <ul class="pv-list" id="pv-down"><li>Imagens e modelo do reranker — <b>4–7 GB</b></li></ul>
+          </div>
+          <div class="pv-group keep">
+            <div class="pv-head"><span class="dot"></span> Será preservado</div>
+            <ul class="pv-list"><li>Volumes, corpus indexado e configurações existentes</li></ul>
+          </div>
+          <div class="pv-group cost" id="pv-cost">
+            <div class="pv-head"><span class="dot"></span> Pode gerar custo</div>
+            <ul class="pv-list"><li id="pv-cost-line">Teste opcional do provedor (1 chamada mínima ao Foundry)</li></ul>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn ghost" onclick="go('B')">Voltar</button>
+            <button class="btn" onclick="alert('Checkpoint salvo. Você pode retomar depois em «Continuar configuração».')">Salvar para depois</button>
+            <div class="spacer"></div>
+            <button class="btn primary" onclick="go('D'); runPrep()">Confirmar e preparar</button>
+          </div>
+        </div></div>
+        <p class="foot-note">Tela C · preview — nada é escondido: provedor, custo, pasta, cliente, download, persistência</p>
+      </section>
+
+      <!-- ============ SCREEN D — preparation + block ============ -->
+      <section class="screen" id="screen-D">
+        <div class="panel"><div class="body">
+          <h1 class="title">Preparando seu Segundo cérebro</h1>
+          <p class="sub"><span id="prep-count">3 de 6</span> · você pode fechar o navegador; o progresso é retomável.</p>
+
+          <div id="prep-list">
+            <div class="prep-step done"><span class="ic">✓</span> Projeto verificado</div>
+            <div class="prep-step done"><span class="ic">✓</span> Credencial validada</div>
+            <div class="prep-step done"><span class="ic">✓</span> Configuração criada</div>
+            <div class="prep-step active" id="ps-4"><span class="ic">●</span> Iniciando memória inteligente</div>
+            <div class="prep-step todo" id="ps-5"><span class="ic">●</span> Indexando conhecimento</div>
+            <div class="prep-step todo" id="ps-6"><span class="ic">●</span> Conectando Codex</div>
+          </div>
+
+          <div class="callout stop" id="block-callout" style="display:none">
+            <div class="co-title">⚠ Docker Desktop não está respondendo</div>
+            <div class="co-line"><b>O que ainda funciona:</b> o restante da configuração foi salvo; nenhum dado foi perdido.</div>
+            <div class="co-line"><b>Como corrigir:</b> inicie o Docker Desktop e retome — só a etapa bloqueada será repetida.</div>
+            <div class="btn-row">
+              <button class="btn small" onclick="alert('Abrindo Docker Desktop… (simulado)')">Abrir Docker Desktop</button>
+              <button class="btn small ghost" onclick="alert('Instruções específicas de Windows/WSL para reativar o Docker.')">Ver instruções</button>
+              <button class="btn small primary" onclick="resumePrep()">Tentar novamente</button>
+            </div>
+          </div>
+        </div></div>
+        <p class="foot-note">Tela D · preparação e bloqueio — causa → o que ainda funciona → como corrigir → retomar</p>
+      </section>
+
+      <!-- ============ SCREEN E — ready ============ -->
+      <section class="screen" id="screen-E">
+        <div class="panel"><div class="body">
+          <h1 class="title">Seu Segundo cérebro está pronto ✨</h1>
+          <p class="sub">Três marcos verificados — não só containers no ar.</p>
+
+          <div class="ready-check"><span class="ic">✓</span> 7 módulos necessários saudáveis</div>
+          <div class="ready-check"><span class="ic">✓</span> Primeira consulta encontrou <b style="font-weight:600">docs/architecture.md</b></div>
+          <div class="ready-check"><span class="ic">✓</span> Codex conectado e testado</div>
+
+          <div class="example">
+            <div class="lbl">Experimente no Codex</div>
+            <div class="q">“Quais decisões de arquitetura este projeto já tomou?”</div>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn" onclick="alert('Abrindo a memória — fontes, consulta e exemplos.')">Abrir memória</button>
+            <button class="btn ghost" onclick="alert('Exemplo copiado para a área de transferência (simulado).')">Copiar exemplo</button>
+            <button class="btn ghost" onclick="toggleChain()">Ver como funciona</button>
+            <div class="spacer"></div>
+            <button class="btn primary" onclick="go('F')">Adicionar capacidade →</button>
+          </div>
+
+          <div id="tech-chain" style="display:none; margin-top:18px">
+            <div class="tech-chain">
+              <b style="color:var(--txt)">Segundo cérebro</b><br>
+              ├── Resultado: respostas com conhecimento do projeto<br>
+              ├── Pronto: 3 de 3 verificações<br>
+              ├── Fontes: código, docs e vault<br>
+              ├── Cliente: Codex conectado<br>
+              └── Ver tecnologia: <code>LiteLLM</code> <code>pgvector</code> <code>embeddings</code> <code>BGE reranker</code> <code>MCP de memória</code>
+            </div>
+          </div>
+        </div></div>
+        <p class="foot-note">Tela E · pronto para usar — três marcos + exemplo vivo</p>
+      </section>
+
+      <!-- ============ SCREEN F — add later ============ -->
+      <section class="screen" id="screen-F">
+        <div class="panel"><div class="body">
+          <h1 class="title">Adicionar capacidade</h1>
+          <p class="sub">Filtrar por problema: <i>“Quero acompanhar custo”</i> → Observabilidade. Cards mostram o estado de cada uma.</p>
+
+          <div class="grid2">
+            <div class="cat-card">
+              <div class="pill inc">Já incluído</div>
+              <div class="ct-name">Segundo cérebro</div>
+              <div class="ct-tech">memória estrutural + semântica + wiki</div>
+            </div>
+            <div class="cat-card">
+              <div class="pill avail">Disponível — sem novos requisitos</div>
+              <div class="ct-name">Gerenciador de contexto</div>
+              <div class="ct-tech">reutiliza módulos já ativos</div>
+            </div>
+            <div class="cat-card">
+              <div class="pill prep">Exige preparação adicional</div>
+              <div class="ct-name">Observabilidade</div>
+              <div class="ct-tech">+ Langfuse · ClickHouse · Redis · MinIO</div>
+              <div style="color:var(--muted); font-size:12.5px; margin-top:8px">Consumo incremental: +4–8 GB RAM, +5 GB disco</div>
+            </div>
+            <div class="cat-card">
+              <div class="pill incomp">Incompatível</div>
+              <div class="ct-name">Isolamento por sandbox remoto</div>
+              <div class="ct-tech">motivo: requer credencial E2B ausente</div>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn ghost" onclick="go('E')">Voltar</button>
+            <div class="spacer"></div>
+            <button class="btn primary" onclick="alert('Abre o mesmo fluxo: intenção → preview → preparar → testar, preservando o que já existe.')">Preparar Observabilidade</button>
+          </div>
+        </div></div>
+        <p class="foot-note">Tela F · adicionar depois — mesmo fluxo, só o consumo incremental</p>
+      </section>
+
+      <!-- screen navigation -->
+      <div class="screennav" id="screennav"></div>
+
+    </div>
+  </div>
+
+<script>
+  var SCREENS = ['A','B','C','D','E','F'];
+  var LABELS = {A:'A · Primeiro acesso', B:'B · Essenciais', C:'C · Preview', D:'D · Preparação', E:'E · Pronto', F:'F · Adicionar depois'};
+  var STEP_OF = {A:0, B:2, C:3, D:4, E:5, F:5};
+
+  function go(s){
+    SCREENS.forEach(function(x){ document.getElementById('screen-'+x).classList.toggle('on', x===s); });
+    if(s==='C') updatePreview();
+    updateStepper(STEP_OF[s]);
+    updateNav(s);
+    window.scrollTo({top:0, behavior:'smooth'});
+  }
+  function updateStepper(idx){
+    var steps = document.querySelectorAll('#stepper .step');
+    steps.forEach(function(el){
+      var n = +el.getAttribute('data-step');
+      el.classList.toggle('active', n===idx);
+      el.classList.toggle('done', n<idx);
+    });
+  }
+  function updateNav(s){
+    var nav = document.getElementById('screennav');
+    nav.innerHTML='';
+    SCREENS.forEach(function(x){
+      var b=document.createElement('button');
+      b.textContent=LABELS[x];
+      if(x===s) b.className='cur';
+      b.onclick=function(){ go(x); };
+      nav.appendChild(b);
+    });
+  }
+
+  function validarCred(btn){
+    btn.textContent='Validando…';
+    setTimeout(function(){
+      btn.textContent='✓ Válida';
+      btn.classList.add('primary');
+      document.getElementById('cred-hint').textContent='Retorno: configurada · válida — sem expor o conteúdo.';
+    }, 700);
+  }
+
+  // preparation animation → block on step 4
+  var prepTimer=null;
+  function runPrep(){
+    document.getElementById('block-callout').style.display='none';
+    var ps4=document.getElementById('ps-4');
+    ps4.className='prep-step active';
+    // simulate reaching the block after a moment
+    clearTimeout(prepTimer);
+    prepTimer=setTimeout(function(){
+      document.getElementById('block-callout').style.display='block';
+      window.scrollTo({top:document.body.scrollHeight, behavior:'smooth'});
+    }, 1600);
+  }
+  function resumePrep(){
+    document.getElementById('block-callout').style.display='none';
+    var ps4=document.getElementById('ps-4'), ps5=document.getElementById('ps-5'), ps6=document.getElementById('ps-6');
+    ps4.className='prep-step done'; ps4.querySelector('.ic').textContent='✓';
+    document.getElementById('prep-count').textContent='4 de 6';
+    setTimeout(function(){
+      ps5.className='prep-step done'; ps5.querySelector('.ic').textContent='✓';
+      document.getElementById('prep-count').textContent='5 de 6';
+    }, 700);
+    setTimeout(function(){
+      ps6.className='prep-step done'; ps6.querySelector('.ic').textContent='✓';
+      document.getElementById('prep-count').textContent='6 de 6';
+    }, 1400);
+    setTimeout(function(){ go('E'); }, 2100);
+  }
+  var PROFILE = 'managed';
+  var PROFILE_DATA = {
+    managed: {
+      note: 'Melhor qualidade com o mínimo de setup. Modelos e embeddings no provedor (custo por uso).',
+      provider:true, credential:true, fastLocal:false, embedLocal:false, offline:false,
+      fast:'provedor (gpt-5.6-luna)', smart:'provedor (gpt-5.6-sol)', embed:'provedor (text-embedding-3-small)',
+      net:'provedor externo + loopback'
+    },
+    hybrid: {
+      note:'O small model roda local (Ollama); raciocínio pesado e embeddings seguem no provedor. Corta o custo do fast.',
+      provider:true, credential:true, fastLocal:true, embedLocal:false, offline:false,
+      fast:'Ollama local', smart:'provedor (gpt-5.6-sol)', embed:'provedor (text-embedding-3-small)',
+      net:'provedor externo (smart) + loopback'
+    },
+    local: {
+      note:'Tudo roda na sua máquina, sem rede externa. Custo de token zero; usa RAM/CPU/GPU local.',
+      provider:false, credential:false, fastLocal:true, embedLocal:true, offline:true,
+      fast:'Ollama local', smart:'Ollama local', embed:'TEI local',
+      net:'offline (só loopback)'
+    }
+  };
+  function setProfile(p){
+    PROFILE = p;
+    var d = PROFILE_DATA[p];
+    document.querySelectorAll('#profile-seg .seg-btn').forEach(function(b){
+      b.classList.toggle('active', b.getAttribute('data-profile')===p);
+    });
+    document.getElementById('profile-note').textContent = d.note;
+    document.getElementById('provider-block').style.display = d.provider ? 'block':'none';
+    document.getElementById('fastlocal-block').style.display = d.fastLocal ? 'block':'none';
+    document.getElementById('embedlocal-block').style.display = d.embedLocal ? 'block':'none';
+    document.getElementById('offline-chip').style.display = d.offline ? 'inline-flex':'none';
+    // credential hint context (only relevant when provider shown)
+    document.getElementById('provider-hint').textContent = d.fastLocal && d.provider ? '— usado no raciocínio pesado (smart)' : '— gera custo por uso';
+    // build detail
+    document.getElementById('d-fast').textContent = d.fast;
+    document.getElementById('d-smart').textContent = d.smart;
+    document.getElementById('d-embed').textContent = d.embed;
+    document.getElementById('d-net').textContent = d.net;
+  }
+  function updatePreview(){
+    var d = PROFILE_DATA[PROFILE];
+    // cost group: only when a paid provider is in the path
+    document.getElementById('pv-cost').style.display = (PROFILE==='local') ? 'none':'block';
+    if(PROFILE==='hybrid') document.getElementById('pv-cost-line').textContent = 'Raciocínio pesado no provedor (smart) — custo por uso';
+    if(PROFILE==='managed') document.getElementById('pv-cost-line').textContent = 'Teste opcional do provedor (1 chamada mínima ao Foundry)';
+    // download line
+    var down = document.getElementById('pv-down');
+    if(PROFILE==='local') down.innerHTML = '<li>Imagens + reranker + pesos dos modelos locais (chat e embedding) — <b>7–20 GB</b></li>';
+    else if(PROFILE==='hybrid') down.innerHTML = '<li>Imagens, reranker e pesos do small model local — <b>5–12 GB</b></li>';
+    else down.innerHTML = '<li>Imagens e modelo do reranker — <b>4–7 GB</b></li>';
+  }
+  function toggleChain(){
+    var c=document.getElementById('tech-chain');
+    c.style.display = c.style.display==='none' ? 'block' : 'none';
+  }
+
+  // init
+  setProfile('managed');
+  go('A');
+</script>
+</body>
+</html>

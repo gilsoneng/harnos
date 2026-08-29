@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "memory-mcp": {
+      "command": "python",
+      "args": [
+        "-m",
+        "core_lib.memory"
+      ]
+    },
+    "tools-mcp": {
+      "command": "python",
+      "args": [
+        "-m",
+        "core_lib.server"
+      ]
+    }
+  }
+}

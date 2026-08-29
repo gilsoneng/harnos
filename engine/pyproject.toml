@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "harnos"
+version = "0.2.0"
+description = "HarnOS — harness portátil, motor IaC (plan/apply) para agentes multi-cliente"
+requires-python = ">=3.10"
+dependencies = ["pyyaml>=6.0"]
+
+[project.optional-dependencies]
+mcp = ["fastmcp>=2.0"]
+memory = ["psycopg[binary]>=3.2"]
+ui = ["fastapi>=0.115", "uvicorn>=0.30", "ruamel.yaml>=0.18"]
+dev = ["pytest>=8.0", "ruff>=0.6", "pytest-asyncio>=0.24"]
+
+[project.scripts]
+harness = "harness.cli:main"
+harnos = "harness.cli:main"
+
+[tool.setuptools]
+packages = ["harness", "harness.providers", "harness.promote", "harness.ui"]
+
+[tool.setuptools.package-data]
+harness = ["templates/**/*", "templates/**/.env.example", "ui/static/**/*", "capabilities.yaml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["integration: requires Docker and configured external credentials"]
+# Silencia o warning do pytest-asyncio (escopo padrão de loop de fixtures).
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+# E/F pyflakes+pycodestyle, I import-sort, B bugbear.
+# Bandit (S) fica de fora: todo uso de subprocess/urlopen aqui é local e revisado
+# (IaC de máquina local + health ping em loopback) e já vinha anotado com # noqa.
+select = ["E", "F", "I", "B"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["E402"]
+"harness/promote/pulumi_program.py" = ["F401"]

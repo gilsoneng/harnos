@@ -1,0 +1,34 @@
+model_list:
+  # Cada alias resolve seu próprio upstream (base/key/model). O start-litellm.sh
+  # preenche LITELLM_<ALIAS>_* — por padrão todos apontam para o mesmo upstream
+  # (comportamento single-provider de antes); no perfil híbrido, um alias pode
+  # apontar para outro provedor (ex.: fast -> Ollama, smart -> Foundry).
+  - model_name: fast
+    litellm_params:
+      model: os.environ/LITELLM_FAST_MODEL
+      api_base: os.environ/LITELLM_FAST_API_BASE
+      api_key: os.environ/LITELLM_FAST_API_KEY
+  - model_name: smart
+    litellm_params:
+      model: os.environ/LITELLM_SMART_MODEL
+      api_base: os.environ/LITELLM_SMART_API_BASE
+      api_key: os.environ/LITELLM_SMART_API_KEY
+  - model_name: embed
+    litellm_params:
+      model: os.environ/LITELLM_EMBED_MODEL
+      api_base: os.environ/LITELLM_EMBED_API_BASE
+      api_key: os.environ/LITELLM_EMBED_API_KEY
+
+router_settings:
+  routing_strategy: simple-shuffle
+  fallbacks: [{smart: [fast]}]
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+
+litellm_settings:
+  callbacks: [langfuse_otel]
+  cache: true
+  cache_params: {type: local}
+  drop_params: true
+  set_verbose: false
