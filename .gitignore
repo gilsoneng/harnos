@@ -14,3 +14,5 @@ engine/.ui-home/
 engine/.ui-browser-test2/
 **/.venv/
 **/.env.bak*
+# Quadro de tarefas do HarnOS: estado de execução, fica fora do git.
+/ledger/

@@ -1,0 +1,23 @@
+# Unidade systemd de USUÁRIO para o despachante do HarnOS (opcional; não é instalada sozinha).
+# Instalar (ajuste os caminhos se o repositório estiver em outro lugar):
+#   mkdir -p ~/.config/systemd/user
+#   cp engine/stack/systemd/harnos-dispatcher.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now harnos-dispatcher.service
+# Ver o log:  journalctl --user -u harnos-dispatcher -f
+# Parar:      systemctl --user disable --now harnos-dispatcher.service
+[Unit]
+Description=HarnOS: despachante do quadro de tarefas
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Downloads/harness/harness-arquitetura
+ExecStart=%h/Downloads/harness/harness-arquitetura/engine/.venv/bin/harness --project . dispatch run --intervalo 60
+Restart=on-failure
+RestartSec=30
+# O claude/codex ficam em ~/.local/bin.
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+
+[Install]
+WantedBy=default.target

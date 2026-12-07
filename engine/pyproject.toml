@@ -14,6 +14,8 @@ mcp = ["fastmcp>=2.0"]
 memory = ["psycopg[binary]>=3.2"]
 ui = ["fastapi>=0.115", "uvicorn>=0.30", "ruamel.yaml>=0.18"]
 dev = ["pytest>=8.0", "ruff>=0.6", "pytest-asyncio>=0.24"]
+# Agenda do despachante (ledger/agenda.yaml).
+dispatch = ["croniter>=2.0"]
 
 [project.scripts]
 harness = "harness.cli:main"

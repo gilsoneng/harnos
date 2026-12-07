@@ -310,6 +310,32 @@ components:
     disable_impact: "Sem barreira contra saída malformada ou conteúdo perigoso."
 
   # ---------------- Camada opcional por cliente (NÃO essencial, removível) ----------------
+  - id: task-ledger
+    layer: orquestracao
+    role: Quadro de tarefas — cartões com objetivo, pronto-quando, teto e histórico
+    enabled: true
+    essential: false
+    type: library
+    tool: arquivos Markdown + YAML em ledger/ (harness.ledger)
+    alternatives: [SQLite com MCP, Postgres com MCP, Linear/Jira via MCP]
+    provides: [task-ledger]
+    consumes: []
+    module: {import: harness.ledger}
+    disable_impact: "Trabalho volta a viver em conversa/fila solta; sem histórico nem teto por tarefa."
+
+  - id: dispatcher
+    layer: orquestracao
+    role: Despachante sem modelo — acorda agente só com cartão, aplica teto e aprovação
+    enabled: true
+    essential: false
+    type: library
+    tool: harness dispatch (harness.dispatcher) + systemd de usuário opcional
+    alternatives: [Temporal, Prefect, n8n, cron + script]
+    provides: [dispatch]
+    consumes: [task-ledger]
+    module: {import: harness.dispatcher}
+    disable_impact: "Cartões só andam à mão; agentes não são acordados nem limitados por teto."
+
   - id: client-accelerators
     layer: opcional-por-cliente
     role: Aceleradores nativos (açúcar sintático)

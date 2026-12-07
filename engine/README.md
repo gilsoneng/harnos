@@ -87,6 +87,11 @@ ollama pull llama3.2:3b && ollama pull qwen2.5:14b
 - `harness doctor`: verifica Docker, Compose, segredos, arquivos, portas e disco.
 - `harness validate | plan | apply | status | drift`: ciclo IaC.
 - `harness destroy ID`: para o serviço sem remover volumes persistentes.
+- `harness tasks new | list | show | approve | cancel | import-fila`: quadro de tarefas em `ledger/`.
+- `harness dispatch once | run`: despachante sem modelo (teto por cartão, aprovação, dado privado só
+  local). Executores: `claude-code` (`claude -p`, assinatura), `codex` e `script`
+  (`ledger/scripts-permitidos.yaml`). Agenda cron em `ledger/agenda.yaml` (extra `dispatch`).
+  Migração do FILA.md: `docs/MIGRAR-FILA.md`.
 - `harness keys list | info NOME | create [NOME...]`: chaves do gateway por cliente, com teto de gasto
   (ver `docs/PERFIS-PROVEDOR.md`).
 
