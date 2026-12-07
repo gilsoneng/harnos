@@ -21,3 +21,7 @@ services:
       LITELLM_HOST: 127.0.0.1
       LANGFUSE_HOST: http://127.0.0.1:3000
       LANGFUSE_OTEL_HOST: http://127.0.0.1:3000
+      DATABASE_URL: postgresql://litellm:${LITELLM_DB_PASSWORD:?required}@127.0.0.1:${LITELLM_DB_PORT:-5433}/litellm
+  # Na rede do host o LiteLLM não resolve "litellm-db": o banco é publicado só no loopback.
+  litellm-db:
+    ports: ["127.0.0.1:${LITELLM_DB_PORT:-5433}:5432"]

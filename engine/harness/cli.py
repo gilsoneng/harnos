@@ -11,6 +11,7 @@ from pathlib import Path
 from . import engine, graph
 from .benchmark import BenchmarkError, BenchmarkStore, read_suite, suite_dir, validate_suite
 from .doctor import merged_env, run_doctor
+from .keys import DEFAULT_CLIENTS, GatewayKeys, KeysError, default_keys_dir, format_row, save_key
 from .spec import SpecError, load_spec
 
 TEMPLATES = Path(__file__).parent / "templates"
@@ -170,6 +171,48 @@ def cmd_doctor(a) -> int:
     return 1 if any(c.status == "fail" for c in checks) else 0
 
 
+def cmd_keys(a) -> int:
+    """Chaves virtuais por cliente no gateway; o valor da chave nunca vai para log/state."""
+    project = Path(a.project)
+    spec = load_spec(_spec_path(a.project))
+    try:
+        gw = GatewayKeys(merged_env(project, dict(os.environ), spec))
+        if a.keys_cmd == "list":
+            keys = gw.list()
+            if a.json:
+                _emit_json(keys)
+            elif not keys:
+                print("Nenhuma chave. Crie com: harness keys create " + " ".join(DEFAULT_CLIENTS))
+            else:
+                for info in keys:
+                    print("  " + format_row(info))
+            return 0
+        if a.keys_cmd == "info":
+            info = gw.find(a.name)
+            if info is None:
+                print(f"chave '{a.name}' não encontrada", file=sys.stderr)
+                return 1
+            if a.json:
+                _emit_json(info)
+            else:
+                print("  " + format_row(info))
+            return 0
+        names = a.names or list(DEFAULT_CLIENTS)
+        out_dir = Path(a.dir) if a.dir else default_keys_dir()
+        for name in names:
+            key = gw.create(name)
+            if a.show:
+                print(f"{name}: {key}")
+                print("  (mostrada só agora; guarde no cliente)")
+            else:
+                path = save_key(name, key, out_dir)
+                print(f"{name}: chave criada, teto US$ {gw.budget:g} por {gw.duration}, gravada em {path}")
+        return 0
+    except KeysError as exc:
+        print(f"erro: {exc}", file=sys.stderr)
+        return 2
+
+
 def cmd_ui(a) -> int:
     from .ui import run_ui
     try:
@@ -230,6 +273,18 @@ def main(argv: list[str] | None = None) -> int:
     ap_ui.add_argument("--port", type=int, default=8765)
     ap_ui.add_argument("--no-browser", action="store_true")
     ap_ui.set_defaults(fn=cmd_ui)
+    ap_keys = sub.add_parser("keys", help="chaves virtuais do gateway, uma por cliente, com teto")
+    ksub = ap_keys.add_subparsers(dest="keys_cmd", required=True)
+    klist = ksub.add_parser("list")
+    klist.add_argument("--json", action="store_true")
+    kinfo = ksub.add_parser("info")
+    kinfo.add_argument("name")
+    kinfo.add_argument("--json", action="store_true")
+    kcreate = ksub.add_parser("create", help="sem nome: cria " + ", ".join(DEFAULT_CLIENTS))
+    kcreate.add_argument("names", nargs="*")
+    kcreate.add_argument("--dir", help="pasta do arquivo da chave (padrão ~/.config/harnos/keys)")
+    kcreate.add_argument("--show", action="store_true", help="mostra a chave uma vez em vez de gravar")
+    ap_keys.set_defaults(fn=cmd_keys)
     ap_benchmark = sub.add_parser("benchmark", help="validar e consultar benchmarks locais")
     bsub = ap_benchmark.add_subparsers(dest="benchmark_cmd", required=True)
     bsub.add_parser("list")

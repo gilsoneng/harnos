@@ -18,10 +18,44 @@ model_list:
       model: os.environ/LITELLM_EMBED_MODEL
       api_base: os.environ/LITELLM_EMBED_API_BASE
       api_key: os.environ/LITELLM_EMBED_API_KEY
+  # Apelidos por função (fase 2). Sem override, triage usa o modelo do fast e
+  # judge/long/batch usam o do smart (ver start-litellm.sh).
+  - model_name: triage
+    litellm_params:
+      model: os.environ/LITELLM_TRIAGE_MODEL
+      api_base: os.environ/LITELLM_TRIAGE_API_BASE
+      api_key: os.environ/LITELLM_TRIAGE_API_KEY
+  - model_name: judge
+    litellm_params:
+      model: os.environ/LITELLM_JUDGE_MODEL
+      api_base: os.environ/LITELLM_JUDGE_API_BASE
+      api_key: os.environ/LITELLM_JUDGE_API_KEY
+  - model_name: long
+    litellm_params:
+      model: os.environ/LITELLM_LONG_MODEL
+      api_base: os.environ/LITELLM_LONG_API_BASE
+      api_key: os.environ/LITELLM_LONG_API_KEY
+  - model_name: batch
+    litellm_params:
+      model: os.environ/LITELLM_BATCH_MODEL
+      api_base: os.environ/LITELLM_BATCH_API_BASE
+      api_key: os.environ/LITELLM_BATCH_API_KEY
 
 router_settings:
   routing_strategy: simple-shuffle
   fallbacks: [{smart: [fast]}]
+  # Contexto estourado: sobe para o apelido de janela longa.
+  context_window_fallbacks: [{fast: [long]}, {triage: [long]}, {smart: [long]}]
+  enable_pre_call_checks: true
+  # Tag 'privado': o render_litellm_config.py marca os deployments locais (Ollama/TEI).
+  # Chamada com tags ["privado"] só cai neles; sem local no grupo, o LiteLLM recusa.
+  # Nunca use a tag 'default' (a tag sem par cairia nela); o render recusa a config.
+  enable_tag_filtering: true
+
+# Cache de prefixo: o render_litellm_config.py acrescenta, só em modelo Anthropic
+# (anthropic/, bedrock/ ou vertex_ai/ com claude), o equivalente a:
+#   cache_control_injection_points: [{location: message, role: system}]
+# No perfil local (Ollama) não se aplica. HARNESS_PROMPT_CACHE=off desliga.
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY

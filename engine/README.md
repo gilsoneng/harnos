@@ -87,6 +87,8 @@ ollama pull llama3.2:3b && ollama pull qwen2.5:14b
 - `harness doctor`: verifica Docker, Compose, segredos, arquivos, portas e disco.
 - `harness validate | plan | apply | status | drift`: ciclo IaC.
 - `harness destroy ID`: para o serviço sem remover volumes persistentes.
+- `harness keys list | info NOME | create [NOME...]`: chaves do gateway por cliente, com teto de gasto
+  (ver `docs/PERFIS-PROVEDOR.md`).
 
 ## Testes
 

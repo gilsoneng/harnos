@@ -105,8 +105,10 @@ components:
     type: service
     tool: LiteLLM (self-host)
     alternatives: [OpenRouter, Portkey, Cloudflare AI Gateway]
-    provides: [model-api]
-    consumes: []
+    # Apelidos por função; chaves virtuais com teto (harness keys); tag 'privado' só em modelo local.
+    provides: [model-api, model-fast, model-triage, model-smart, model-judge, model-long,
+               model-batch, model-embed, virtual-keys, private-tag-routing]
+    consumes: [gateway-db]
     module:
       driver: compose
       manage: true
@@ -114,9 +116,11 @@ components:
       env_file: engine/stack/.env
       project_name: harnos
       service: litellm
-      watch_files: [engine/stack/litellm.yaml, engine/stack/start-litellm.sh]
+      watch_files: [engine/stack/litellm.yaml, engine/stack/start-litellm.sh,
+                    engine/stack/render_litellm_config.py]
       url: "http://127.0.0.1:4000/health/liveliness"
-      required_env: [LITELLM_MASTER_KEY, LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY]
+      required_env: [LITELLM_MASTER_KEY, LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY,
+                     LITELLM_DB_PASSWORD]
       provider_required_env:
         openai: [OPENAI_API_KEY]
         foundry: [FOUNDRY_API_KEY, FOUNDRY_PROJECT_ENDPOINT, FOUNDRY_FAST_MODEL,
@@ -136,6 +140,26 @@ components:
     consumes: [mem-structural, mem-semantic, mem-wiki]
     module: {start: "python -m core_lib.memory", transport: stdio}
     disable_impact: "Agente perde memória entre turnos/sessões; volta a começar do zero."
+
+  - id: gateway-db
+    layer: nucleo
+    role: Banco do gateway — chaves virtuais, tetos e gasto por chave
+    enabled: true
+    essential: false
+    type: service
+    tool: PostgreSQL
+    alternatives: [banco Postgres gerenciado, sem chaves virtuais (só master key)]
+    provides: [gateway-store]
+    consumes: []
+    module:
+      driver: compose
+      manage: true
+      file: engine/stack/docker-compose.yml
+      env_file: engine/stack/.env
+      project_name: harnos
+      service: litellm-db
+      required_env: [LITELLM_DB_PASSWORD]
+    disable_impact: "Sem chaves por cliente nem teto de gasto; o LiteLLM não sobe com DATABASE_URL."
 
   - id: mem-structural
     layer: memoria
