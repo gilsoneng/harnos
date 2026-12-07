@@ -66,10 +66,16 @@ def cmd_plan(a) -> int:
     spec = load_spec(_spec_path(a.project))
     env = merged_env(Path(a.project), dict(os.environ), spec)
     p = engine.plan(spec, a.project, env=env, target=a.target)
+    disabled = [c for c in spec.components if not c.enabled]
     if a.json:
-        _emit_json(_plan_dict(p))
+        _emit_json({**_plan_dict(p),
+                    "disabled": [{"id": c.id, "kind": c.type} for c in disabled]})
     else:
         _print_plan(p)
+        if disabled:
+            print(f"\nDesligados ({len(disabled)}, ligue com enabled: true no components.yaml):")
+            for c in disabled:
+                print(f"  . {c.id} ({c.type})")
     return 0
 
 
