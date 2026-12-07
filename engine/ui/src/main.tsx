@@ -7,9 +7,10 @@ import { Joyride, STATUS, type EventData, type Step } from "react-joyride";
 import "@xyflow/react/dist/style.css";
 import "./style.css";
 import { SimpleApp } from "./simple";
+import { ApprovalsBadge, OperatePage } from "./operate";
 
 type Json = Record<string, any>;
-type Page = "Visão geral" | "Topologia" | "Configuração" | "Memória" | "Operações" | "Benchmarks";
+type Page = "Visão geral" | "Operar" | "Topologia" | "Configuração" | "Memória" | "Operações" | "Benchmarks";
 
 // A troca entre modo simples (capacidade-primeiro) e avançado (o painel atual,
 // que continua sendo o DEFAULT — D-008) é uma navegação normal dentro do app.
@@ -46,7 +47,7 @@ function clearModeParams() {
 }
 
 const client = new QueryClient();
-const pages: Page[] = ["Visão geral", "Topologia", "Configuração", "Memória", "Operações", "Benchmarks"];
+const pages: Page[] = ["Visão geral", "Operar", "Topologia", "Configuração", "Memória", "Operações", "Benchmarks"];
 const stateLabels: Record<string, string> = { active: "Ativo", enabled: "Habilitado", inoperable: "Inoperável", inactive: "Inativo" };
 const actionLabels: Record<string, string> = {
   "habilitar-bloco": "Habilitar bloco", "enable-component": "Habilitar componente", "preparar-e-iniciar": "Preparar e iniciar",
@@ -158,7 +159,7 @@ function makeDemoSnapshot(source?: Json): Json {
 function App({ onSimple }: { onSimple?: () => void }) {
   const query = useQueryClient(); const [active, setActive] = useState(""); const [tab, setTab] = useState<Page>("Visão geral");
   const [notice, setNotice] = useState(""); const [help, setHelp] = useState<Json | null>(null); const [demo, setDemo] = useState(false); const [demoData, setDemoData] = useState<Json | null>(null);
-  const [guidedPlan, setGuidedPlan] = useState<Json | null>(null); const [tourRun, setTourRun] = useState<{ scope: string; page: Page; id: number } | null>(null); const [demoVersion, setDemoVersion] = useState(0); const { job, watch, setJob } = useJob();
+  const [guidedPlan, setGuidedPlan] = useState<Json | null>(null); const [tourRun, setTourRun] = useState<{ scope: string; page: Page; id: number } | null>(null); const [demoVersion, setDemoVersion] = useState(0); const { job, watch, setJob } = useJob(); const [opsFilter, setOpsFilter] = useState("");
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => api("/api/v1/projects") });
   useEffect(() => { if (projects.data?.active && !active) setActive(projects.data.active); }, [projects.data, active]);
   const snapshot = useQuery({ queryKey: ["snapshot", active], queryFn: () => api(`/api/v1/projects/${active}/snapshot`), enabled: !!active && !demo, refetchInterval: demo ? false : 5000 });
@@ -185,11 +186,12 @@ function App({ onSimple }: { onSimple?: () => void }) {
     <Joyride key={tourRun?.id || "tour-idle"} run={!!tourRun} steps={tourSteps} onEvent={onTour} continuous locale={{ back: "Voltar", close: "Fechar", last: "Concluir", next: "Próximo", nextWithProgress: "Próximo ({current} de {total})", skip: "Pular" }} options={{ primaryColor: "#7c9cff", zIndex: 50, showProgress: true, buttons: ["back", "primary", "skip"], skipBeacon: true }} />
     <aside className="sidebar"><div className="brand"><span className="brand-mark">H</span><div><b>HarnOS</b><small>controle local guiado</small></div></div><nav>{pages.map(item => <button key={item} className={tab === item ? "active" : ""} onClick={() => setTab(item)}>{item}</button>)}{onSimple && <div style={{ marginTop: 12, borderTop: "1px solid rgba(148,163,184,.25)", paddingTop: 12 }}><small style={{ display: "block", padding: "0 12px 6px", fontSize: 10, fontWeight: 800, letterSpacing: ".12em", color: "var(--muted)" }}>MODO AVANÇADO</small><button className="mode-switch" onClick={onSimple} title="A troca é só de visão: o estado do projeto fica no servidor.">✨ Ir para o modo simples</button></div>}</nav><div className="sidebar-foot"><span>{location.host}</span><span className="local-dot">Local</span></div></aside>
     <main className="content">
-      <header className="topbar"><div data-tour="project"><p className="eyebrow">PROJETO ATIVO</p><select value={active} onChange={event => chooseProject(event.target.value)}>{(projects.data?.projects || []).map((project: Json) => <option value={project.id} key={project.id}>{project.name}</option>)}</select><button className="text-button" onClick={addProject}>+ projeto</button></div><div className="top-actions"><button onClick={() => setTourRun({ scope: tab, page: tab, id: Date.now() })}>Tour desta página</button><button onClick={() => startDemo(tab)}>Demonstração desta página</button><button onClick={() => setHelp({ title: "Central de ajuda", summary: "Use o tour, os ícones i e este painel para entender cada capacidade.", why: "O Harness separa configuração, plano e operação para evitar surpresas.", impact: glossary.map(item => `${item.title}: ${item.summary}`).join(" ") })}>Ajuda</button>{demo && <button className="danger" onClick={stopDemo}>Sair da demo</button>}</div></header>
+      <header className="topbar"><div data-tour="project"><p className="eyebrow">PROJETO ATIVO</p><select value={active} onChange={event => chooseProject(event.target.value)}>{(projects.data?.projects || []).map((project: Json) => <option value={project.id} key={project.id}>{project.name}</option>)}</select><button className="text-button" onClick={addProject}>+ projeto</button></div><div className="top-actions">{active && !demo && <ApprovalsBadge projectId={active} onOpen={() => { setOpsFilter("aguardando-aprovacao"); setTab("Operar"); }} />}<button onClick={() => setTourRun({ scope: tab, page: tab, id: Date.now() })}>Tour desta página</button><button onClick={() => startDemo(tab)}>Demonstração desta página</button><button onClick={() => setHelp({ title: "Central de ajuda", summary: "Use o tour, os ícones i e este painel para entender cada capacidade.", why: "O Harness separa configuração, plano e operação para evitar surpresas.", impact: glossary.map(item => `${item.title}: ${item.summary}`).join(" ") })}>Ajuda</button>{demo && <button className="danger" onClick={stopDemo}>Sair da demo</button>}</div></header>
       {demo && <div className="demo-banner"><b>MODO DEMONSTRAÇÃO</b><span>Dados e operações são simulados. O projeto real está protegido.</span><button onClick={() => startDemo(tab)}>Reiniciar cenário</button></div>}
       {notice && <div className="notice" onClick={() => setNotice("")}>{notice}</div>}
       {!active || (!data && snapshot.isLoading) ? <div className="loading"><div className="spinner"/><p>Carregando estado do Harness…</p></div> : snapshot.error && !demo ? <div className="error-card">{(snapshot.error as Error).message}</div> : <>
         {tab === "Visão geral" && <Overview key={`${tab}-${demoVersion}`} data={data} onHelp={setHelp} onIntent={requestIntent} onNavigate={setTab} onPlan={() => requestIntent("reconcile", "")} onDemo={() => startDemo("Visão geral")} />}
+        {tab === "Operar" && (demo ? <section className="page"><p className="empty">A página Operar usa o projeto real; saia da demonstração para usá-la.</p></section> : <OperatePage key={`${tab}-${opsFilter}`} projectId={active} data={data} filter={opsFilter} onFilter={setOpsFilter} onPlan={() => requestIntent("reconcile", "")} watch={watch} notify={setNotice} />)}
         {tab === "Topologia" && <Topology key={`${tab}-${demoVersion}`} projectId={active} data={data} demo={demo} onHelp={setHelp} onIntent={requestIntent} onPlan={plan => setGuidedPlan(plan)} notify={setNotice} />}
         {tab === "Configuração" && <Configuration key={`${tab}-${demoVersion}`} projectId={active} demo={demo} onHelp={setHelp} notify={setNotice} />}
         {tab === "Memória" && <Memory key={`${tab}-${demoVersion}`} projectId={active} demo={demo} onHelp={setHelp} notify={setNotice} />}
@@ -206,6 +208,7 @@ function buildTour(tour: string | null, page: Page): Step[] {
   const global: Step[] = [{ target: "[data-tour='project']", content: "Escolha o projeto que o painel deve operar.", title: "Projeto ativo" }, { target: "[data-tour='blocks']", content: "Os blocos organizam a preparação por objetivo, não por ferramenta.", title: "Jornada operacional" }, { target: "[data-tour='operational']", content: "Ativo, habilitado, inoperável e inativo são estados diferentes.", title: "Estados claros" }, { target: "[data-tour='pending']", content: "Toda mudança passa por plano e confirmação antes de tocar no projeto.", title: "Alterações pendentes" }];
   const perPage: Record<Page, Step[]> = {
     "Visão geral": global,
+    "Operar": [{ target: "[data-tour='operate']", content: "Suba a stack em etapas, crie e aprove cartões, ligue o despachante e veja custos e agentes.", title: "Operar" }],
     "Topologia": [{ target: "[data-tour='topology']", content: "Clique em um componente para entender dependências e impacto.", title: "Topologia" }, { target: "[data-tour='component-help']", content: "Use o i para abrir uma explicação completa do componente.", title: "Ajuda contextual" }],
     "Configuração": [{ target: "[data-tour='settings']", content: "Configure variáveis sem expor valores secretos.", title: "Requisitos" }, { target: "[data-tour='templates']", content: "Crie um projeto demonstrativo real somente após revisar os arquivos.", title: "Templates" }],
     "Memória": [{ target: "[data-tour='memory']", content: "Indexe conteúdo e teste o recall com transparência sobre fallback.", title: "Memória" }],

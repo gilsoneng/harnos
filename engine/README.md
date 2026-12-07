@@ -45,6 +45,26 @@ habilitados, inoperáveis e inativos; cada estado informa o motivo e a próxima 
 `Tour desta página` para orientação contextual e `Demonstração desta página` para explorar
 sem alterar YAML, `.env`, Docker ou o projeto ativo. Fechar o navegador não interrompe um job.
 
+### Painel: operar o HarnOS
+
+`harness painel` é apelido de `harness ui`. A página **Operar** reúne:
+
+- **Início**: subir tudo em etapas (doctor, plano, aplicar com confirmação, status) e o que falta.
+- **Quadro**: colunas por status, novo cartão com os campos do `ledger/`, histórico e custo, aprovar,
+  cancelar e mandar de volta para `pronto`.
+- **Despachante**: ligar/desligar (processo filho do painel, ou a unidade systemd se instalada),
+  "rodar um passo agora", últimas execuções (duração, custo, saída) e a agenda com a próxima execução.
+- **Modelos e custos**: apelidos do gateway (modelo, local ou API, tags), chaves por cliente com
+  gasto e teto (o valor da chave nunca aparece) e teste de um apelido com uma frase curta.
+- **Agentes**: peças das fases 4 a 6, estado e o que falta para ligar; "Ligar" usa plano e confirmação.
+
+O botão **Aprovações** no topo mostra quantos cartões esperam aprovação e abre o quadro filtrado.
+Ligar o despachante, rodar um passo e testar um apelido pedem confirmação (podem ter custo).
+O despachante filho para quando o painel é fechado.
+
+Atalho no menu (Linux): `cp engine/stack/harnos-painel.desktop ~/.local/share/applications/`.
+O front fica em `engine/ui` (`npm ci && npm run build` gera `harness/ui/static/`).
+
 ## Memória
 
 ```powershell

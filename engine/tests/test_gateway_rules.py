@@ -226,6 +226,7 @@ def test_keys_list_e_info_nao_mostram_token():
     assert gw.find("codex")["budget_duration"] == "1d"
     assert gw.find("nao-existe") is None
     assert summarize({"token": "x", "spend": 1}) == {"spend": 1}
+    assert summarize({"key_name": "sk-...abcd", "key_alias": "x"}) == {"key_alias": "x"}
 
 
 def test_keys_sem_master_key_e_erro_http():

@@ -17,7 +17,8 @@ from typing import Any
 DEFAULT_CLIENTS = ("claude-code", "codex", "painel")
 DEFAULT_MODELS = ("fast", "triage", "smart", "judge", "long", "batch", "embed")
 DEFAULT_URL = "http://127.0.0.1:4000"
-INFO_FIELDS = ("key_alias", "key_name", "models", "max_budget", "budget_duration",
+# key_name fica de fora: o LiteLLM o devolve como a chave mascarada (sk-...xxxx).
+INFO_FIELDS = ("key_alias", "models", "max_budget", "budget_duration",
                "budget_reset_at", "spend", "blocked", "expires")
 
 Transport = Callable[[str, str, dict[str, str], bytes | None], tuple[int, bytes]]

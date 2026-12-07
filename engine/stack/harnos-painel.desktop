@@ -1,0 +1,11 @@
+[Desktop Entry]
+# Atalho do painel do HarnOS (não é instalado sozinho).
+# Instalar: cp engine/stack/harnos-painel.desktop ~/.local/share/applications/
+# Se o repositório estiver em outro lugar, ajuste Exec e Path.
+Type=Application
+Name=HarnOS Painel
+Comment=Painel local para operar o HarnOS (127.0.0.1)
+Exec=sh -c 'cd "$HOME/Downloads/harness/harness-arquitetura" && engine/.venv/bin/harness --project . painel'
+Terminal=false
+Icon=utilities-system-monitor
+Categories=Development;Utility;
