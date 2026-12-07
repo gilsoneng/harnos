@@ -1,0 +1,23 @@
+# Sobreposição para Linux no perfil local (Ollama no host).
+#
+# Por que existe: no Linux com firewall (ufw) em DROP, os contêineres não alcançam
+# serviços do host, e o Ollama costuma escutar só em 127.0.0.1. Em vez de abrir porta
+# no firewall (precisa de sudo), o LiteLLM usa a rede do próprio host: enxerga o Ollama
+# em 127.0.0.1:11434 e alcança Langfuse e TEI pelas portas já publicadas em 127.0.0.1.
+# O LiteLLM escuta só em 127.0.0.1:4000 (LITELLM_HOST), nada fica exposto na rede.
+#
+# Como ligar: no engine/stack/.env
+#   HARNESS_COMPOSE_OVERRIDES=engine/stack/docker-compose.linux-local.yml
+#   OLLAMA_API_BASE=http://127.0.0.1:11434/v1
+#   LITELLM_EMBED_API_BASE=http://127.0.0.1:8081/v1   (TEI do perfil local)
+# Uso manual: docker compose -f docker-compose.yml -f docker-compose.linux-local.yml ...
+# No Windows/Mac (Docker Desktop) não use este arquivo.
+services:
+  litellm:
+    network_mode: host
+    ports: !reset []
+    extra_hosts: !reset []
+    environment:
+      LITELLM_HOST: 127.0.0.1
+      LANGFUSE_HOST: http://127.0.0.1:3000
+      LANGFUSE_OTEL_HOST: http://127.0.0.1:3000

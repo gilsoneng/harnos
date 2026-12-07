@@ -59,6 +59,28 @@ python -m core_lib.cli memory-index .
 recupera top-50 no pgvector e reranqueia top-k no BGE. Falha no gateway, banco ou
 reranker produz resposta degradada e fallback automático.
 
+## Linux (perfil local, Ollama no host)
+
+Testado em Ubuntu com Docker 29 (snap) e Compose v5, sem Docker Desktop e sem sudo.
+
+```bash
+cd engine && python3 -m venv .venv && .venv/bin/pip install -e ".[dev,mcp,memory]"
+ollama pull llama3.2:3b && ollama pull qwen2.5:14b
+# Em stack/.env, use o bloco "LINUX + PERFIL LOCAL" de stack/.env.example.
+.venv/bin/harness --project .. doctor
+.venv/bin/harness --project .. plan && .venv/bin/harness --project .. apply --auto-approve
+```
+
+- **Ollama fora do alcance dos contêineres:** com ufw em DROP e Ollama em 127.0.0.1, o
+  `host.docker.internal` não funciona. `stack/docker-compose.linux-local.yml` põe o LiteLLM na
+  rede do host (escutando só em 127.0.0.1:4000). Ligue com
+  `HARNESS_COMPOSE_OVERRIDES=engine/stack/docker-compose.linux-local.yml`; o `doctor` confere o arquivo.
+  Alternativa com sudo: liberar a porta 11434 para 172.16.0.0/12 no ufw e `OLLAMA_HOST=0.0.0.0`.
+- **Embeddings locais:** `COMPOSE_PROFILES=local` sobe o TEI (BAAI/bge-m3, 127.0.0.1:8081,
+  dimensão 1024). Use `HARNESS_EMBED_DIM=1024`; trocar o modelo exige reindexar.
+- **Docker via snap:** não monta pastas ocultas do home; mantenha o projeto fora delas.
+- **Modelos novos do Ollama** (ex.: gemma3:12b) podem exigir Ollama mais recente (erro 412 no pull).
+
 ## Comandos
 
 - `harness init`: cria projeto completo, incluindo stack e Memory MCP.

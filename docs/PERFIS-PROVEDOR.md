@@ -37,6 +37,11 @@ OLLAMA_SMART_MODEL=qwen2.5:7b
 ```
 E os embeddings locais (seção 2). ⚠️ requer Ollama no host + o TEI de embeddings.
 
+**Linux sem Docker Desktop:** com firewall em DROP o contêiner não alcança o Ollama do host. Use
+`OLLAMA_API_BASE=http://127.0.0.1:11434/v1`, `LITELLM_EMBED_API_BASE=http://127.0.0.1:8081/v1` e
+`HARNESS_COMPOSE_OVERRIDES=engine/stack/docker-compose.linux-local.yml` (LiteLLM na rede do host,
+só em 127.0.0.1). Detalhes em `engine/README.md`, seção "Linux".
+
 ---
 
 ## 2. Embeddings locais (TEI ou Ollama)

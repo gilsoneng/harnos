@@ -85,6 +85,23 @@ def required_env_for_module(module: dict, env: dict[str, str]) -> list[str]:
     return required + list(choices[provider])
 
 
+
+def compose_override_files(env: dict[str, str], project_dir: str | Path) -> list[Path]:
+    """Arquivos de sobreposição do compose (HARNESS_COMPOSE_OVERRIDES), em ordem.
+
+    Separados por vírgula ou ponto e vírgula; caminhos relativos partem da pasta do
+    projeto. Vazio (padrão) = só o compose principal, comportamento de sempre.
+    """
+    raw = (env.get("HARNESS_COMPOSE_OVERRIDES") or "").replace(";", ",")
+    root = Path(project_dir)
+    files: list[Path] = []
+    for item in (part.strip() for part in raw.split(",")):
+        if item:
+            path = Path(item)
+            files.append(path if path.is_absolute() else root / path)
+    return files
+
+
 def run_doctor(spec: Spec, project_dir: str | Path, env: dict[str, str]) -> list[Check]:
     root = Path(project_dir)
     checks: list[Check] = []
@@ -129,6 +146,8 @@ def run_doctor(spec: Spec, project_dir: str | Path, env: dict[str, str]) -> list
         checks.append(Check("formato-segredos", "fail", "; ".join(fmt_problems)))
     elif not missing:
         checks.append(Check("formato-segredos", "ok", "chaves sensíveis a formato válidas"))
+    if compose_files:
+        compose_files.update(compose_override_files(effective, root))
     for path in sorted(compose_files):
         checks.append(Check(f"compose:{path.name}", "ok" if path.exists() else "fail", str(path)))
 

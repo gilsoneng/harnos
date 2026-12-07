@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from .base import Ctx, Provider, Resource, split_cmd, write_file
-from ..doctor import required_env_for_module
+from ..doctor import compose_override_files, required_env_for_module
 
 
 def _ping(url: str, timeout: float = 1.0) -> bool:
@@ -75,6 +75,10 @@ class ServiceProvider(Provider):
         }
 
     @staticmethod
+    def _compose_overrides(ctx: Ctx) -> list[Path]:
+        return compose_override_files(ctx.env, ctx.project_dir)
+
+    @staticmethod
     def _compose_path(value: str | None, ctx: Ctx) -> Path | None:
         if not value:
             return None
@@ -92,6 +96,10 @@ class ServiceProvider(Provider):
         if not service:
             raise RuntimeError("serviço compose sem module.service")
         cmd = ["docker", "compose", "-f", str(compose_file)]
+        for override in self._compose_overrides(ctx):
+            if not override.exists():
+                raise RuntimeError(f"HARNESS_COMPOSE_OVERRIDES aponta para arquivo ausente: {override}")
+            cmd.extend(["-f", str(override)])
         env_file = self._compose_path(rendered.get("env_file"), ctx)
         if env_file:
             cmd.extend(["--env-file", str(env_file)])

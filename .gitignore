@@ -12,3 +12,5 @@ foundry-secrets.txt
 _to_delete/
 engine/.ui-home/
 engine/.ui-browser-test2/
+**/.venv/
+**/.env.bak*

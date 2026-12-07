@@ -51,4 +51,4 @@ export LITELLM_EMBED_MODEL="${LITELLM_EMBED_MODEL:-$LITELLM_UPSTREAM_EMBED_MODEL
 export LITELLM_EMBED_API_BASE="${LITELLM_EMBED_API_BASE:-$LITELLM_UPSTREAM_API_BASE}"
 export LITELLM_EMBED_API_KEY="${LITELLM_EMBED_API_KEY:-$LITELLM_UPSTREAM_API_KEY}"
 
-exec litellm --config /app/litellm.yaml --port 4000
+exec litellm --config /app/litellm.yaml --host "${LITELLM_HOST:-0.0.0.0}" --port 4000

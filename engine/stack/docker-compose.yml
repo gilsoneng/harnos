@@ -71,12 +71,30 @@ services:
       FOUNDRY_FAST_MODEL: ${FOUNDRY_FAST_MODEL:-}
       FOUNDRY_SMART_MODEL: ${FOUNDRY_SMART_MODEL:-}
       FOUNDRY_EMBED_MODEL: ${FOUNDRY_EMBED_MODEL:-}
+      # Perfil local/híbrido (Ollama + TEI). Vazio = start-litellm.sh usa o provedor.
+      OLLAMA_API_BASE: ${OLLAMA_API_BASE:-}
+      OLLAMA_API_KEY: ${OLLAMA_API_KEY:-}
+      OLLAMA_FAST_MODEL: ${OLLAMA_FAST_MODEL:-}
+      OLLAMA_SMART_MODEL: ${OLLAMA_SMART_MODEL:-}
+      OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-}
+      LITELLM_FAST_MODEL: ${LITELLM_FAST_MODEL:-}
+      LITELLM_FAST_API_BASE: ${LITELLM_FAST_API_BASE:-}
+      LITELLM_FAST_API_KEY: ${LITELLM_FAST_API_KEY:-}
+      LITELLM_SMART_MODEL: ${LITELLM_SMART_MODEL:-}
+      LITELLM_SMART_API_BASE: ${LITELLM_SMART_API_BASE:-}
+      LITELLM_SMART_API_KEY: ${LITELLM_SMART_API_KEY:-}
+      LITELLM_EMBED_MODEL: ${LITELLM_EMBED_MODEL:-}
+      LITELLM_EMBED_API_BASE: ${LITELLM_EMBED_API_BASE:-}
+      LITELLM_EMBED_API_KEY: ${LITELLM_EMBED_API_KEY:-}
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?required}
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:?required}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:?required}
       LANGFUSE_HOST: http://langfuse-web:3000
       LANGFUSE_OTEL_HOST: http://langfuse-web:3000
     ports: ["127.0.0.1:4000:4000"]
+    # Linux: host.docker.internal não existe por padrão; host-gateway aponta para o host.
+    # No Docker Desktop (Windows/Mac) a linha é inofensiva.
+    extra_hosts: ["host.docker.internal:host-gateway"]
     depends_on:
       langfuse-web: {condition: service_healthy}
     healthcheck:
