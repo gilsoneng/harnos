@@ -16,3 +16,5 @@ engine/.ui-browser-test2/
 **/.env.bak*
 # Quadro de tarefas do HarnOS: estado de execução, fica fora do git.
 /ledger/
+# Logs gerados localmente.
+*.log
