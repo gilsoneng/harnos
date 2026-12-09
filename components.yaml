@@ -105,8 +105,10 @@ components:
     type: service
     tool: LiteLLM (self-host)
     alternatives: [OpenRouter, Portkey, Cloudflare AI Gateway]
-    provides: [model-api]
-    consumes: []
+    # Apelidos por função; chaves virtuais com teto (harness keys); tag 'privado' só em modelo local.
+    provides: [model-api, model-fast, model-triage, model-smart, model-judge, model-long,
+               model-batch, model-embed, virtual-keys, private-tag-routing]
+    consumes: [gateway-db]
     module:
       driver: compose
       manage: true
@@ -114,9 +116,11 @@ components:
       env_file: engine/stack/.env
       project_name: harnos
       service: litellm
-      watch_files: [engine/stack/litellm.yaml, engine/stack/start-litellm.sh]
+      watch_files: [engine/stack/litellm.yaml, engine/stack/start-litellm.sh,
+                    engine/stack/render_litellm_config.py]
       url: "http://127.0.0.1:4000/health/liveliness"
-      required_env: [LITELLM_MASTER_KEY, LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY]
+      required_env: [LITELLM_MASTER_KEY, LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY,
+                     LITELLM_DB_PASSWORD]
       provider_required_env:
         openai: [OPENAI_API_KEY]
         foundry: [FOUNDRY_API_KEY, FOUNDRY_PROJECT_ENDPOINT, FOUNDRY_FAST_MODEL,
@@ -136,6 +140,26 @@ components:
     consumes: [mem-structural, mem-semantic, mem-wiki]
     module: {start: "python -m core_lib.memory", transport: stdio}
     disable_impact: "Agente perde memória entre turnos/sessões; volta a começar do zero."
+
+  - id: gateway-db
+    layer: nucleo
+    role: Banco do gateway — chaves virtuais, tetos e gasto por chave
+    enabled: true
+    essential: false
+    type: service
+    tool: PostgreSQL
+    alternatives: [banco Postgres gerenciado, sem chaves virtuais (só master key)]
+    provides: [gateway-store]
+    consumes: []
+    module:
+      driver: compose
+      manage: true
+      file: engine/stack/docker-compose.yml
+      env_file: engine/stack/.env
+      project_name: harnos
+      service: litellm-db
+      required_env: [LITELLM_DB_PASSWORD]
+    disable_impact: "Sem chaves por cliente nem teto de gasto; o LiteLLM não sobe com DATABASE_URL."
 
   - id: mem-structural
     layer: memoria
@@ -265,11 +289,11 @@ components:
     enabled: false   # ligar quando ferramentas executarem código não confiável
     essential: false
     type: sandbox
-    tool: E2B
-    alternatives: [Modal, Daytona, Docker]
+    tool: Docker local (contêiner descartável, sem rede por padrão)
+    alternatives: [E2B, Modal, Daytona]
     provides: [sandbox]
     consumes: []
-    module: {runtime: e2b}
+    module: {runtime: docker, image: "docker.io/library/python:3.12-slim"}
     disable_impact: "Ferramentas rodam sem isolamento; risco se executarem código arbitrário."
 
   - id: guardrails
@@ -286,6 +310,147 @@ components:
     disable_impact: "Sem barreira contra saída malformada ou conteúdo perigoso."
 
   # ---------------- Camada opcional por cliente (NÃO essencial, removível) ----------------
+  - id: task-ledger
+    layer: orquestracao
+    role: Quadro de tarefas — cartões com objetivo, pronto-quando, teto e histórico
+    enabled: true
+    essential: false
+    type: library
+    tool: arquivos Markdown + YAML em ledger/ (harness.ledger)
+    alternatives: [SQLite com MCP, Postgres com MCP, Linear/Jira via MCP]
+    provides: [task-ledger]
+    consumes: []
+    module: {import: harness.ledger}
+    disable_impact: "Trabalho volta a viver em conversa/fila solta; sem histórico nem teto por tarefa."
+
+  - id: dispatcher
+    layer: orquestracao
+    role: Despachante sem modelo — acorda agente só com cartão, aplica teto e aprovação
+    enabled: true
+    essential: false
+    type: library
+    tool: harness dispatch (harness.dispatcher) + systemd de usuário opcional
+    alternatives: [Temporal, Prefect, n8n, cron + script]
+    provides: [dispatch]
+    consumes: [task-ledger]
+    module: {import: harness.dispatcher}
+    disable_impact: "Cartões só andam à mão; agentes não são acordados nem limitados por teto."
+
+  # --- Fases 4 a 6: declaradas e DESLIGADAS. Ligar pelo painel quando o Gilson decidir. ---
+  - id: agent-frontdoor
+    layer: agentes
+    role: Porta de entrada — recebe pedidos por mensagem e cria cartões no quadro (fase 4)
+    enabled: false   # depende do número de WhatsApp dedicado
+    essential: false
+    type: agent
+    tool: OpenClaw (contêiner)
+    alternatives: [bot próprio (Telegram/WhatsApp Cloud API), n8n]
+    provides: [frontdoor]
+    consumes: [model-api, task-ledger, egress-proxy, skills-registry]
+    module:
+      image: ""        # fixar nome:versão ao ligar (o provider recusa sem versão)
+      model: fast
+      key_name: frontdoor
+      skills_dir: skills
+      mcp_servers: []
+    disable_impact: "Pedidos só entram pelo CLI/painel; nada chega por mensagem."
+
+  - id: agent-worker
+    layer: agentes
+    role: Agente residente para tarefas longas a partir de cartões (fase 6)
+    enabled: false
+    essential: false
+    type: agent
+    tool: Hermes Agent (contêiner)
+    alternatives: [Claude Code via despachante, OpenHands]
+    provides: [agent-worker]
+    consumes: [model-api, task-ledger, egress-proxy, skills-registry, memory-mcp]
+    module:
+      image: nousresearch/hermes-agent   # fixar a versão (nome:versão) ao ligar
+      model: smart
+      key_name: worker
+      skills_dir: skills
+      mcp_servers: []
+    disable_impact: "Sem agente residente; cartões longos ficam com Claude Code/Codex pelo despachante."
+
+  - id: agent-coders
+    layer: agentes
+    role: Claude Code e Codex como executores do despachante (assinatura, fora do motor)
+    enabled: false
+    essential: false
+    type: external
+    tool: Claude Code + Codex CLI (no host)
+    alternatives: [Aider, OpenHands, Cursor CLI]
+    provides: [coders]
+    consumes: [dispatch]
+    module: {url: "harness dispatch run"}
+    disable_impact: "O despachante continua funcionando; este registro só documenta os executores."
+
+  - id: actuators
+    layer: agentes
+    role: Publicação sem modelo (posts, e-mails, uploads) só depois de aprovação no quadro (fase 5)
+    enabled: false
+    essential: false
+    type: external
+    tool: scripts em ledger/scripts-permitidos.yaml
+    alternatives: [n8n, Zapier, Make]
+    provides: [actuators]
+    consumes: [dispatch]
+    module: {}
+    disable_impact: "Nada é publicado automaticamente; publicar continua manual."
+
+  - id: skills-registry
+    layer: agentes
+    role: Pasta skills/ versionada, montada só leitura nos agentes
+    enabled: false
+    essential: false
+    type: external
+    tool: pasta skills/ no repositório
+    alternatives: [hub de skills no Obsidian, registro MCP de prompts]
+    provides: [skills-registry]
+    consumes: []
+    module: {url: "skills/"}
+    disable_impact: "Agentes sem skills compartilhadas; cada um com instruções próprias."
+
+  - id: memory-curator
+    layer: agentes
+    role: Revisão manual semanal da memória (o que entra, o que sai, o que está errado) (fase 6)
+    enabled: false
+    essential: false
+    type: external
+    tool: cartão semanal na agenda (ledger/agenda.yaml) com revisão humana
+    alternatives: [curadoria automática por modelo com aprovação]
+    provides: [memory-curation]
+    consumes: [memory-mcp, task-ledger]
+    module: {}
+    disable_impact: "Memória cresce sem revisão; erros ficam e reaparecem nas respostas."
+
+  - id: local-models
+    layer: agentes
+    role: Modelos locais no host (Ollama) para dado privado e roteamento barato
+    enabled: false   # o perfil local já usa o Ollama pelo gateway; isto só o registra
+    essential: false
+    type: external
+    tool: Ollama (host)
+    alternatives: [llama.cpp server, vLLM, LM Studio]
+    provides: [local-models]
+    consumes: []
+    module: {url: "http://127.0.0.1:11434"}
+    disable_impact: "Sem modelo local: cartões 'privado' não têm executor e falham."
+
+  - id: egress-proxy
+    layer: agentes
+    role: Proxy de saída dos agentes com lista de destinos permitidos
+    enabled: false
+    essential: false
+    type: external
+    tool: Squid com allowlist (contêiner no perfil agentes)
+    alternatives: [tinyproxy, Smokescreen, firewall por contêiner]
+    provides: [egress-proxy]
+    consumes: []
+    module: {url: "http://egress-proxy:3128"}
+    disable_impact: "Agentes sem saída controlada; não ligar agentes sem ele."
+
   - id: client-accelerators
     layer: opcional-por-cliente
     role: Aceleradores nativos (açúcar sintático)

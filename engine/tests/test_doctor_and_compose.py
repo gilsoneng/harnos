@@ -99,3 +99,51 @@ def test_compose_service_operations_and_safe_input_fingerprints(tmp_path, monkey
     assert "restart" in calls[0]
     assert "logs" in calls[1] and "--tail" in calls[1]
     assert logs == "safe log output"
+
+
+def test_compose_override_files_parsing(tmp_path):
+    from harness.doctor import compose_override_files
+
+    assert compose_override_files({}, tmp_path) == []
+    files = compose_override_files(
+        {"HARNESS_COMPOSE_OVERRIDES": " a.yml ; /abs/b.yml,, "}, tmp_path)
+    assert files == [tmp_path / "a.yml", Path("/abs/b.yml")]
+
+
+def test_compose_cmd_adds_overrides_and_fails_when_missing(tmp_path):
+    component = _compose_component(tmp_path)
+    (tmp_path / "linux.yml").write_text("services: {}", encoding="utf-8")
+    provider = ServiceProvider()
+    resource = Resource("demo", "service", component)
+    context = Ctx(tmp_path, [], {"HARNESS_COMPOSE_OVERRIDES": "linux.yml"})
+    rendered = provider.desired(resource, context)
+    cmd = provider._compose_cmd(rendered, context, "up")
+    files = [cmd[i + 1] for i, part in enumerate(cmd) if part == "-f"]
+    assert files == [str(tmp_path / "compose.yml"), str(tmp_path / "linux.yml")]
+
+    context.env["HARNESS_COMPOSE_OVERRIDES"] = "ausente.yml"
+    try:
+        provider._compose_cmd(rendered, context, "up")
+    except RuntimeError as exc:
+        assert "ausente.yml" in str(exc)
+    else:  # pragma: no cover
+        raise AssertionError("esperava RuntimeError para sobreposição ausente")
+
+
+def test_compose_cmd_without_overrides_is_unchanged(tmp_path):
+    component = _compose_component(tmp_path)
+    provider = ServiceProvider()
+    resource = Resource("demo", "service", component)
+    context = Ctx(tmp_path, [], {})
+    cmd = provider._compose_cmd(provider.desired(resource, context), context, "up")
+    assert cmd.count("-f") == 1
+
+
+def test_doctor_checks_compose_override_files(tmp_path, monkeypatch):
+    component = _compose_component(tmp_path)
+    spec = Spec({"clients": []}, [component])
+    monkeypatch.setattr("harness.doctor.shutil.which", lambda _: None)
+    checks = run_doctor(spec, tmp_path, {"DEMO_SECRET": "x" * 20,
+                                         "HARNESS_COMPOSE_OVERRIDES": "linux.yml"})
+    override = next(check for check in checks if check.name == "compose:linux.yml")
+    assert override.status == "fail"

@@ -9,6 +9,7 @@ import webbrowser
 from pathlib import Path
 from typing import Any
 
+from .operate import Operate, OperateError
 from .service import ControlPlane, RevisionConflict, UiError
 
 
@@ -16,7 +17,8 @@ def _static_dir() -> Path:
     return Path(__file__).parent / "static"
 
 
-def create_app(control: ControlPlane | None = None, session_token: str | None = None):
+def create_app(control: ControlPlane | None = None, session_token: str | None = None,
+               operate: Operate | None = None):
     try:
         from fastapi import FastAPI, HTTPException, Request, Response
         from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
@@ -33,6 +35,16 @@ def create_app(control: ControlPlane | None = None, session_token: str | None = 
     app = FastAPI(title="HarnOS UI", docs_url=None, redoc_url=None)
     app.state.control = control
     app.state.session_token = session_secret
+    ops = operate or Operate(control)
+    app.state.operate = ops
+
+    @app.on_event("shutdown")
+    async def stop_children():
+        ops.process.stop_all()  # o despachante filho não sobrevive ao painel
+
+    @app.exception_handler(OperateError)
+    async def operate_error(_: Request, exc: OperateError):
+        return JSONResponse({"detail": str(exc)}, status_code=400)
 
     @app.exception_handler(UiError)
     async def ui_error(_: Request, exc: UiError):
@@ -298,6 +310,57 @@ def create_app(control: ControlPlane | None = None, session_token: str | None = 
                     return
                 await asyncio.sleep(0.4)
         return StreamingResponse(stream(), media_type="text/event-stream")
+
+    # -- Operação HarnOS: quadro, despachante, modelos e custos, agentes ------- #
+    @app.get("/api/v1/projects/{project_id}/ops/summary")
+    async def ops_summary(project_id: str):
+        return ops.summary(project_id)
+
+    @app.get("/api/v1/projects/{project_id}/tasks")
+    async def tasks(project_id: str, status: str = ""):
+        return ops.tasks(project_id, status)
+
+    @app.post("/api/v1/projects/{project_id}/tasks")
+    async def create_task(project_id: str, payload: dict[str, Any]):
+        return ops.create_task(project_id, payload)
+
+    @app.get("/api/v1/projects/{project_id}/tasks/{card_id}")
+    async def task(project_id: str, card_id: str):
+        return ops.task(project_id, card_id)
+
+    @app.post("/api/v1/projects/{project_id}/tasks/{card_id}/{action}")
+    async def task_action(project_id: str, card_id: str, action: str):
+        if action not in {"approve", "cancel", "retry"}:
+            raise HTTPException(status_code=404, detail="Ação não suportada")
+        return ops.task_action(project_id, card_id, action)
+
+    @app.get("/api/v1/projects/{project_id}/dispatcher")
+    async def dispatcher(project_id: str):
+        return ops.dispatcher(project_id)
+
+    @app.post("/api/v1/projects/{project_id}/dispatcher/{action}")
+    async def dispatcher_action(project_id: str, action: str, response: Response,
+                                payload: dict[str, Any] | None = None):
+        if action == "start":
+            return ops.dispatcher_toggle(project_id, True, payload)
+        if action == "stop":
+            return ops.dispatcher_toggle(project_id, False, payload)
+        if action == "step":
+            response.status_code = 202
+            return ops.dispatcher_step(project_id, payload)
+        raise HTTPException(status_code=404, detail="Ação não suportada")
+
+    @app.get("/api/v1/projects/{project_id}/models")
+    async def models(project_id: str):
+        return ops.models(project_id)
+
+    @app.post("/api/v1/projects/{project_id}/models/{alias}/test")
+    async def test_model(project_id: str, alias: str, payload: dict[str, Any] | None = None):
+        return ops.test_model(project_id, alias, payload)
+
+    @app.get("/api/v1/projects/{project_id}/agents")
+    async def agents(project_id: str):
+        return ops.agents(project_id)
 
     static = _static_dir()
 

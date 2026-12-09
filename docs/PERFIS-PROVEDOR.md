@@ -37,7 +37,45 @@ OLLAMA_SMART_MODEL=qwen2.5:7b
 ```
 E os embeddings locais (seção 2). ⚠️ requer Ollama no host + o TEI de embeddings.
 
+**Linux sem Docker Desktop:** com firewall em DROP o contêiner não alcança o Ollama do host. Use
+`OLLAMA_API_BASE=http://127.0.0.1:11434/v1`, `LITELLM_EMBED_API_BASE=http://127.0.0.1:8081/v1` e
+`HARNESS_COMPOSE_OVERRIDES=engine/stack/docker-compose.linux-local.yml` (LiteLLM na rede do host,
+só em 127.0.0.1). Detalhes em `engine/README.md`, seção "Linux".
+
 ---
+
+### Apelidos por função, tag `privado` e chaves por cliente (fase 2)
+
+| Apelido | Padrão (sem override) | Uso |
+|---|---|---|
+| `fast` / `triage` | modelo do fast | classificar, rotear, resumir curto |
+| `smart` | modelo do smart | trabalho principal (reserva: `fast`) |
+| `judge` | modelo do smart | revisar o smart; prefira outra família (`LITELLM_JUDGE_*`) |
+| `long` | modelo do smart | janela longa; recebe `context_window_fallbacks` de fast/triage/smart |
+| `batch` | modelo do smart | lotes sem pressa |
+| `embed` | provedor ou TEI | embeddings |
+
+Cada apelido aceita `LITELLM_<APELIDO>_MODEL/_API_BASE/_API_KEY` no `.env`.
+
+**Tag `privado`.** Na partida, `stack/render_litellm_config.py` marca com `privado` todo deployment
+local (modelo `ollama/…` ou endereço 127.0.0.1, localhost, host.docker.internal, `embeddings`,
+`ollama`, ou hosts em `HARNESS_PRIVATE_HOSTS`). Com `enable_tag_filtering`, uma chamada com
+`"metadata": {"tags": ["privado"]}` (ou cabeçalho `x-litellm-tags: privado`) só cai em modelo local; se o
+apelido não tiver deployment local, o LiteLLM recusa ("Not allowed to access model due to tags
+configuration"), e com o Ollama parado a chamada falha em vez de ir para a API (as reservas também
+são filtradas). Nunca use a tag `default`: uma tag sem par cairia nela; o render recusa essa config.
+Validado com o Router do LiteLLM 1.94.0 (API simulada, Ollama em porta fechada).
+
+**Cache de prefixo.** O render liga `cache_control_injection_points` (mensagem de sistema) só em
+modelo Anthropic (`anthropic/`, ou `bedrock/`/`vertex_ai/` com claude). `HARNESS_PROMPT_CACHE=off` desliga.
+Modelos locais e OpenAI não precisam.
+
+**Chaves por cliente.** O gateway guarda chaves e gasto no Postgres próprio (`litellm-db`,
+`LITELLM_DB_PASSWORD`). `harness keys create` (sem nome: `claude-code`, `codex`, `painel`) gera uma chave
+por cliente com teto `HARNESS_KEY_BUDGET_USD` por `HARNESS_KEY_BUDGET_DURATION` e os apelidos de
+`HARNESS_KEY_MODELS`. A chave vai para `~/.config/harnos/keys/<nome>.key` (600) ou aparece uma vez com
+`--show`; nunca entra no state. `harness keys list` e `harness keys info NOME` mostram teto e gasto.
+O teto só limita modelo com preço (API); no perfil local o gasto fica em zero.
 
 ## 2. Embeddings locais (TEI ou Ollama)
 
